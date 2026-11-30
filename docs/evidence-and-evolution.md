@@ -409,12 +409,30 @@ unit test C05.
   persistence, architecture, lint, typecheck a build **PASS**. Ukázka logu
   výše je z `bb4ca71`; od `b6f630b` má navíc pole `stack`.
 
+### Druhé kolo code review (`cbb975c`)
+
+- `withApiErrors` volá `unstable_rethrow`, takže `redirect()`, `notFound()`
+  a přerušení kvůli `cookies()` při prerenderu zůstanou Next.js a nevzniká z
+  nich falešná 500.
+- U chyb Prisma klienta mimo `PrismaClientKnownRequestError` se nezapisuje
+  text zprávy (validace může citovat hodnoty argumentů). U čtecích požadavků
+  (`GET`) už log neradí ověřovat zápis.
+- Start loguje jen název SQLite souboru (bez query, nikdy URL s přístupovými
+  údaji).
+- Kontrola obalení routes nově pokrývá i `route.js/tsx/mjs`, re-exporty a
+  `export *`. Negativně ověřeno.
+- Skripty C10: společná pojistka `c10-test-db.mjs` vyžaduje slovo `test` v
+  názvu souboru (`latest.db`, `contest.db` odmítnuty). Zámek čeká na `close`,
+  takže řádek RELEASED se neztratí. Setup při chybě nic nevytvoří. Každá
+  kontrola stavu čte DB jen jednou.
+- Znovu spuštěno na čisté DB: S1–S4 **PASS**, C02 31/31, C05 20/20,
+  persistence, architecture, lint, typecheck a build **PASS**.
+
 ### Zbývající riziko / omezení
 
 - Stack v produkčním buildu ukazuje na minifikované chunky `.next/server`,
   ne na zdrojové soubory (source mapy pro server nejsou zapnuté).
-- Kontrola obalení routes je textová; export ve tvaru
-  `export { handler as GET }` by neodhalila.
+- Kontrola obalení routes je textová (regex, ne AST).
 - Zastavení aplikace se nikam nezapisuje. Na Windows `taskkill /F` nepošle
   signál, takže handler pro SIGTERM by nešel ověřit a nepřidali jsme ho.
 - Obnova DB se v logu neprojeví; je vidět jen podle další úspěšné odpovědi.
