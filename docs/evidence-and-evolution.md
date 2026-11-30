@@ -758,3 +758,31 @@ bez předchozího `app_stop`.
   bezpečně zopakovat (vlastní SQL čtení před jediným opakováním), že potvrzená
   Reservation po restartu stále platí a že kolize nezměnila stav. Log ukazuje jen
   reakci aplikace, ne obsah DB.
+
+### Navazující úprava: guard celé routy (PR #20)
+
+Kolo 2 ukázalo, že porucha při čtení Session (před `try/catch` routy) skončí
+cestou `onRequestError`: událost vznikne (`"outcome":"HTTP 500 (unhandled by the
+route)"`), ale klient dostane prázdnou framework 500 místo JSON kontraktu
+`{"error":"Internal server error"}` a Next.js navíc vypíše svůj blok `⨯ Error …`.
+
+- `withApiErrors(operation, handler)` v `src/lib/api-error-response.ts` obaluje
+  celý handler včetně `getCurrentUser()` u všech 11 rout. Operace mají stejný tvar
+  jako dosud (`"POST /api/reservations"`) a chyba jde přes stávající
+  `apiErrorResponse` → `logTechnicalFailure`, takže vznikne stále jedna událost
+  `technical_failure`, nyní s `"outcome":"HTTP 500 Internal server error"`.
+  `onRequestError` zůstává pojistkou pro chyby mimo API (renderování stránek).
+- Řídicí chyby Next.js (`redirect()`, `notFound()`, přerušení kvůli `cookies()` při
+  prerenderu) wrapper předá zpět přes `unstable_rethrow`, takže z nich nevznikne
+  falešná 500.
+- `npm run test:architecture` nově vyžaduje, aby každý export Route Handleru
+  (`route.ts/tsx/js/jsx/mjs`) byl `withApiErrors(...)`. Re-exporty a `export *` jsou
+  odmítnuty, protože je textová kontrola neumí ověřit.
+
+Ověření (merge `334c5c6`, Windows 11, Node v24.14.0): `npm run verify` → všechny kroky
+**PASS** kromě C10 log kontraktu. S1–S4 **PASS**; během výpadku POST vrátil
+`500 {"error":"Internal server error"}` a obě okna S3a/S3b mají událost
+`technical_failure` pro každý selhaný požadavek. Jediná neprošlá kontrola je
+„stop: událost `app_stop`“. Stejně selže i nezměněný `origin/main` na Windows:
+SIGTERM tam proces ukončí bez handleru `exit`. Nejde tedy o důsledek této úpravy;
+CI běží na Linuxu.

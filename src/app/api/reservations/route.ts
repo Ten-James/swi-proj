@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import { apiErrorResponse } from "@/lib/api-error-response";
+import { withApiErrors } from "@/lib/api-error-response";
 import { getCurrentUser } from "@/lib/auth";
 import { INVALID_RANGE, optionalString, parseInterval, readJsonObject } from "@/lib/request-body";
 import { createReservation, listPublicReservations } from "@/lib/reservation-service";
 
 const MAX_NOTE_LENGTH = 500;
 
-export async function GET() {
+export const GET = withApiErrors("GET /api/reservations", async () => {
   return NextResponse.json(await listPublicReservations());
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withApiErrors("POST /api/reservations", async (request: Request) => {
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
@@ -43,18 +43,14 @@ export async function POST(request: Request) {
     );
   }
 
-  try {
-    const reservation = await createReservation({
-      userId: currentUser.id,
-      agentId,
-      ...interval,
-      note,
-    });
-    return NextResponse.json(
-      { id: reservation.id, agentId: reservation.agentId, status: reservation.status },
-      { status: 201 },
-    );
-  } catch (error) {
-    return apiErrorResponse(error, "POST /api/reservations");
-  }
-}
+  const reservation = await createReservation({
+    userId: currentUser.id,
+    agentId,
+    ...interval,
+    note,
+  });
+  return NextResponse.json(
+    { id: reservation.id, agentId: reservation.agentId, status: reservation.status },
+    { status: 201 },
+  );
+});

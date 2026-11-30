@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ApiError } from "@/lib/api-error";
 import { logTechnicalFailure } from "@/lib/ops-log";
@@ -32,4 +33,24 @@ export function apiErrorResponse(error: unknown, operation: string) {
   }
   logTechnicalFailure(operation, error, "HTTP 500 Internal server error");
   return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+}
+
+/**
+ * Guards the whole Route Handler, including the Session lookup before any domain call.
+ * Without it a database outage there escapes the handler: `onRequestError` still logs it,
+ * but the client receives an empty framework 500 instead of the JSON error contract.
+ * Next.js control-flow errors (redirect, notFound, request-time bailouts) are rethrown.
+ */
+export function withApiErrors<Context = unknown>(
+  operation: string,
+  handler: (request: Request, context: Context) => Promise<Response>,
+) {
+  return async (request: Request, context: Context): Promise<Response> => {
+    try {
+      return await handler(request, context);
+    } catch (error) {
+      unstable_rethrow(error);
+      return apiErrorResponse(error, operation);
+    }
+  };
 }

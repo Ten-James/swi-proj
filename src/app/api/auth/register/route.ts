@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
+import { withApiErrors } from "@/lib/api-error-response";
 import { createSession } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { optionalString, readJsonObject } from "@/lib/request-body";
 
-export async function POST(request: Request) {
+export const POST = withApiErrors("POST /api/auth/register", async (request: Request) => {
   const body = await readJsonObject(request);
   if (!body) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
@@ -55,4 +56,4 @@ export async function POST(request: Request) {
     { user: { id: user.id, name: user.name, email: user.email, role: user.role } },
     { status: 201 },
   );
-}
+});
