@@ -394,8 +394,27 @@ na serveru jen přidává práci, a tím by výsledek posunula k `EXPIRED`, ne
 obráceně. Doporučení: posunout `startTime` o −1 s; přesnou hranici už pokrývá
 unit test C05.
 
+### Opravy po code review (`b6f630b`)
+
+- Error záznam znovu obsahuje stack (jen řádky `at …`, max. 8, bez textu
+  zprávy). Bez něj nešlo neočekávanou chybu dohledat ke kódu.
+- `test:architecture` nově vyžaduje, aby každý export Route Handleru byl
+  `withApiErrors(...)`. Ověřeno i negativně: dočasná neobalená route kontrolu
+  shodí.
+- Skripty C10: pojistka testovací DB kontroluje jen název souboru
+  (`C:/tests/dev.db` je odmítnuto). Lock odmítne WAL i nečíselnou dobu držení.
+  S3 skončí FAIL místo zaseknutí nebo běhu bez zámku. Neúspěšné Create fázi
+  zastaví.
+- Znovu spuštěno na čisté DB: S1–S4 **PASS**, C02 31/31, C05 20/20,
+  persistence, architecture, lint, typecheck a build **PASS**. Ukázka logu
+  výše je z `bb4ca71`; od `b6f630b` má navíc pole `stack`.
+
 ### Zbývající riziko / omezení
 
+- Stack v produkčním buildu ukazuje na minifikované chunky `.next/server`,
+  ne na zdrojové soubory (source mapy pro server nejsou zapnuté).
+- Kontrola obalení routes je textová; export ve tvaru
+  `export { handler as GET }` by neodhalila.
 - Zastavení aplikace se nikam nezapisuje. Na Windows `taskkill /F` nepošle
   signál, takže handler pro SIGTERM by nešel ověřit a nepřidali jsme ho.
 - Obnova DB se v logu neprojeví; je vidět jen podle další úspěšné odpovědi.
