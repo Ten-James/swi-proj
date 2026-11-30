@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { cancelReservation } from "@/lib/reservation-service";
 
 export const PATCH = withApiErrors(
-  "OP-04 cancel reservation",
+  "PATCH /api/reservations/[id]/cancel",
   async (_request, context: { params: Promise<{ id: string }> }) => {
     const actor = await getCurrentUser();
     if (!actor) {

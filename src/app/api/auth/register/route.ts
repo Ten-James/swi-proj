@@ -6,7 +6,7 @@ import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { optionalString, readJsonObject } from "@/lib/request-body";
 
-export const POST = withApiErrors("auth register", async (request: Request) => {
+export const POST = withApiErrors("POST /api/auth/register", async (request: Request) => {
   const body = await readJsonObject(request);
   if (!body) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });

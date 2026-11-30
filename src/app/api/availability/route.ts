@@ -3,7 +3,7 @@ import { withApiErrors } from "@/lib/api-error-response";
 import { INVALID_RANGE, parseInterval } from "@/lib/request-body";
 import { checkAgentAvailability } from "@/lib/reservation-service";
 
-export const GET = withApiErrors("OP-02 check availability", async (request: Request) => {
+export const GET = withApiErrors("GET /api/availability", async (request: Request) => {
   const { searchParams } = new URL(request.url);
   const agentId = searchParams.get("agentId");
   const startTime = searchParams.get("startTime");

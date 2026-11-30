@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ApiError } from "@/lib/api-error";
-import { describeError, logEvent } from "@/lib/log";
+import { logTechnicalFailure } from "@/lib/ops-log";
 import { ReservationRuleViolation, type ReservationRuleCode } from "@/lib/reservation-policy";
 
 const ruleViolationStatus: Record<ReservationRuleCode, number> = {
@@ -10,23 +10,18 @@ const ruleViolationStatus: Record<ReservationRuleCode, number> = {
   INVALID_STATE: 409,
   AFTER_START: 409,
   START_IN_PAST: 400,
+  NOT_SLOT_ALIGNED: 400,
+  DURATION_EXCEEDED: 400,
   AGENT_INACTIVE: 409,
   AGENT_UNAVAILABLE: 409,
 };
 
-interface RequestContext {
-  operation: string;
-  method?: string;
-  path?: string;
-  durationMs?: number;
-}
-
 /**
- * Domain rejections are expected outcomes: the response (status + `code`) is
- * their record, so they are not logged. Anything else is a technical failure
- * and gets one structured error line.
+ * Maps an error to the HTTP response. Domain rejections and client errors are answered
+ * without logging; anything else is a technical failure and leaves one diagnostic event.
+ * `operation` names the route, e.g. "POST /api/reservations".
  */
-export function apiErrorResponse(error: unknown, context: RequestContext = { operation: "unknown" }) {
+export function apiErrorResponse(error: unknown, operation: string) {
   if (error instanceof ApiError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
@@ -36,42 +31,26 @@ export function apiErrorResponse(error: unknown, context: RequestContext = { ope
       { status: ruleViolationStatus[error.code] },
     );
   }
-  logEvent("error", {
-    component: "api",
-    event: "request_failed",
-    ...context,
-    ...describeError(error),
-    response: 500,
-    outcome:
-      context.method === undefined || ["GET", "HEAD", "OPTIONS"].includes(context.method)
-        ? "request aborted; read-only operation, nothing to verify"
-        : "request aborted; client cannot know whether a write committed - verify state before retry",
-  });
+  logTechnicalFailure(operation, error, "HTTP 500 Internal server error");
   return NextResponse.json({ error: "Internal server error" }, { status: 500 });
 }
 
 /**
- * Guards the whole Route Handler, including the session lookup, so that a
- * database outage anywhere in the request is logged with its operation and
- * answered with the JSON 500 instead of an empty framework error page.
+ * Guards the whole Route Handler, including the Session lookup before any domain call.
+ * Without it a database outage there escapes the handler: `onRequestError` still logs it,
+ * but the client receives an empty framework 500 instead of the JSON error contract.
+ * Next.js control-flow errors (redirect, notFound, request-time bailouts) are rethrown.
  */
 export function withApiErrors<Context = unknown>(
   operation: string,
   handler: (request: Request, context: Context) => Promise<Response>,
 ) {
   return async (request: Request, context: Context): Promise<Response> => {
-    const started = Date.now();
     try {
       return await handler(request, context);
     } catch (error) {
-      // redirect()/notFound() and request-time bailouts (cookies() during prerender) belong to Next.js.
       unstable_rethrow(error);
-      return apiErrorResponse(error, {
-        operation,
-        method: request.method,
-        path: new URL(request.url).pathname,
-        durationMs: Date.now() - started,
-      });
+      return apiErrorResponse(error, operation);
     }
   };
 }

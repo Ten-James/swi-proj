@@ -5,7 +5,7 @@ import { optionalString, readJsonObject } from "@/lib/request-body";
 import { decideReservation } from "@/lib/reservation-service";
 
 export const PATCH = withApiErrors(
-  "OP-05 decide reservation",
+  "PATCH /api/reservations/[id]/decision",
   async (request: Request, context: { params: Promise<{ id: string }> }) => {
     const admin = await getCurrentUser();
     if (!admin) {

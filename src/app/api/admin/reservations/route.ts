@@ -3,7 +3,7 @@ import { withApiErrors } from "@/lib/api-error-response";
 import { getCurrentUser } from "@/lib/auth";
 import { listAdminReservations } from "@/lib/reservation-service";
 
-export const GET = withApiErrors("admin list reservations", async () => {
+export const GET = withApiErrors("GET /api/admin/reservations", async () => {
   const admin = await getCurrentUser();
   if (!admin) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });

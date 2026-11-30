@@ -6,11 +6,11 @@ import { createReservation, listPublicReservations } from "@/lib/reservation-ser
 
 const MAX_NOTE_LENGTH = 500;
 
-export const GET = withApiErrors("list public reservations", async () => {
+export const GET = withApiErrors("GET /api/reservations", async () => {
   return NextResponse.json(await listPublicReservations());
 });
 
-export const POST = withApiErrors("OP-01 create reservation", async (request: Request) => {
+export const POST = withApiErrors("POST /api/reservations", async (request: Request) => {
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
