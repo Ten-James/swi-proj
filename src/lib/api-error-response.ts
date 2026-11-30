@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ApiError } from "@/lib/api-error";
 import { describeError, logEvent } from "@/lib/log";
@@ -41,7 +42,10 @@ export function apiErrorResponse(error: unknown, context: RequestContext = { ope
     ...context,
     ...describeError(error),
     response: 500,
-    outcome: "request aborted; client cannot know whether a write committed - verify state before retry",
+    outcome:
+      context.method === undefined || ["GET", "HEAD", "OPTIONS"].includes(context.method)
+        ? "request aborted; read-only operation, nothing to verify"
+        : "request aborted; client cannot know whether a write committed - verify state before retry",
   });
   return NextResponse.json({ error: "Internal server error" }, { status: 500 });
 }
@@ -60,6 +64,8 @@ export function withApiErrors<Context = unknown>(
     try {
       return await handler(request, context);
     } catch (error) {
+      // redirect()/notFound() and request-time bailouts (cookies() during prerender) belong to Next.js.
+      unstable_rethrow(error);
       return apiErrorResponse(error, {
         operation,
         method: request.method,

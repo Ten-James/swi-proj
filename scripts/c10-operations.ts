@@ -12,6 +12,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { prisma } from "../src/lib/prisma";
+import { testDatabase } from "./c10-test-db.mjs";
 
 const API_URL = process.env.API_URL ?? "http://localhost:3010";
 const DATABASE_URL = process.env.DATABASE_URL ?? "";
@@ -19,13 +20,12 @@ const STATE_FILE = process.env.C10_STATE ?? "";
 const PASSWORD = "C10Test123!";
 const LOCK_SECONDS = 8; // > better-sqlite3 default busy timeout (5 s)
 
-// Only the file name counts: a "test" directory or query fragment must not let a real DB through.
-const DB_PATH = DATABASE_URL.replace(/^file:/, "").split("?")[0];
-const DB_FILE = DB_PATH.split(/[\\/]/).at(-1) ?? "";
-if (!/test/i.test(DB_FILE)) {
-  console.error(`Refusing: database file '${DB_FILE}' is not an isolated test database (file name must contain 'test').`);
+const TEST_DB = testDatabase(DATABASE_URL);
+if (!TEST_DB) {
+  console.error(`Refusing: '${DATABASE_URL}' is not an isolated test database (file name must contain the word 'test').`);
   process.exit(2);
 }
+const DB_PATH = TEST_DB.path;
 if (!STATE_FILE) {
   console.error("C10_STATE must point to a state file outside the repository.");
   process.exit(2);
@@ -100,6 +100,13 @@ async function dbStatus(id: string) {
   return (await prisma.reservation.findUnique({ where: { id }, select: { status: true } }))?.status ?? "MISSING";
 }
 
+/** One DB read per check, so the verdict and the printed state are the same value. */
+async function checkDbStatus(label: string, name: string, id: string, expected: string) {
+  const status = await dbStatus(id);
+  check(label, status === expected, `${name}=${status}`);
+  return status;
+}
+
 async function create(state: State, cookie: string, start: string, end: string) {
   return call("/api/reservations", "POST", { agentId: state.agentId, startTime: start, endTime: end }, cookie);
 }
@@ -112,6 +119,7 @@ async function setup() {
   const runId = Date.now().toString(36);
   const admin = await call("/api/auth/login", "POST", { email: "admin@agents.local", password: "Admin123!" });
   check("setup admin login", admin.status === 200 && !!admin.cookie, `status ${admin.status}`);
+  if (!admin.cookie) throw new Error("setup: admin login failed - nothing created");
 
   const register = async (label: string) => {
     const r = await call("/api/auth/register", "POST", {
@@ -120,20 +128,17 @@ async function setup() {
       password: PASSWORD,
     });
     check(`setup register ${label}`, r.status === 201 && !!r.cookie, `status ${r.status}`);
-    return r.cookie ?? "";
+    if (!r.cookie) throw new Error(`setup: registration of ${label} failed - no Agent or state created`);
+    return r.cookie;
   };
+  const user1Cookie = await register("user1");
+  const user2Cookie = await register("user2");
 
+  // Created only after all sessions exist, so a failed setup leaves no orphan Agent or state file.
   const agent = await prisma.agent.create({
     data: { name: `C10 Approval ${runId}`, capacity: 1, requiresApproval: true },
   });
-  saveState({
-    runId,
-    agentId: agent.id,
-    adminCookie: admin.cookie ?? "",
-    user1Cookie: await register("user1"),
-    user2Cookie: await register("user2"),
-    reservations: {},
-  });
+  saveState({ runId, agentId: agent.id, adminCookie: admin.cookie, user1Cookie, user2Cookie, reservations: {} });
   note(`setup done: runId=${runId} agentId=${agent.id}`);
 }
 
@@ -157,7 +162,7 @@ async function s1() {
   const approved = await approve(state, id);
   check("S1 approve A", approved.status === 200 && approved.json?.status === "CONFIRMED",
     `${approved.status} ${short(approved.text)}`);
-  check("S1 DB state A", (await dbStatus(id)) === "CONFIRMED", `A=${await dbStatus(id)}`);
+  await checkDbStatus("S1 DB state A", "A", id, "CONFIRMED");
 
   const list = await call("/api/reservations");
   check("S1 public list shows A CONFIRMED", rowsOf(list.json).some((r) => r.id === id && r.status === "CONFIRMED"),
@@ -172,7 +177,7 @@ async function s2() {
   const approved = await approve(state, id);
   check("S2 approve overlapping B refused", approved.status === 409 && approved.json?.code === "AGENT_UNAVAILABLE",
     `${approved.status} ${short(approved.text)}`);
-  check("S2 DB state B unchanged", (await dbStatus(id)) === "PENDING_APPROVAL", `B=${await dbStatus(id)}`);
+  await checkDbStatus("S2 DB state B unchanged", "B", id, "PENDING_APPROVAL");
 
   // Same collision on the Create path (BR-02 is checked at Create too): nothing may be stored.
   const before = await prisma.reservation.count({ where: { agentId: state.agentId } });
@@ -181,7 +186,7 @@ async function s2() {
     `${created.status} ${short(created.text)}`);
   const afterCount = await prisma.reservation.count({ where: { agentId: state.agentId } });
   check("S2 DB no row stored by refused Create", afterCount === before, `rows ${before} -> ${afterCount}`);
-  check("S2 DB state A unchanged", (await dbStatus(idA)) === "CONFIRMED", `A=${await dbStatus(idA)}`);
+  await checkDbStatus("S2 DB state A unchanged", "A", idA, "CONFIRMED");
 
   const confirmed = await prisma.reservation.count({
     where: { agentId: state.agentId, status: "CONFIRMED", startTime: { lt: new Date(iso(11, 30)) }, endTime: { gt: new Date(iso(10, 30)) } },
@@ -229,7 +234,8 @@ function holdLock() {
     clearTimeout(timer);
     fail(`LOCK FAILED: ${error.message}`);
   });
-  child.on("exit", (code, signal) => {
+  // 'close' (not 'exit') fires only after stdout is drained, so RELEASED is always seen first.
+  child.on("close", (code, signal) => {
     clearTimeout(timer);
     // Promises settle once: after a normal LOCKED/RELEASED this is a no-op.
     if (code !== 0) fail(`LOCK FAILED: exit code ${code} signal ${signal}`);
@@ -267,8 +273,7 @@ async function s3() {
   }
 
   // Outcome of the write is unknown to the client: inspect the DB before any retry.
-  const after = await dbStatus(id);
-  check("S3 DB state C after outage", after === "PENDING_APPROVAL", `C=${after}`);
+  const after = await checkDbStatus("S3 DB state C after outage", "C", id, "PENDING_APPROVAL");
   if (after !== "PENDING_APPROVAL") {
     note("C is not PENDING_APPROVAL - not retrying the write");
     return;
@@ -276,7 +281,7 @@ async function s3() {
   const retry = await approve(state, id);
   check("S3 retry after restore", retry.status === 200 && retry.json?.status === "CONFIRMED",
     `${retry.status} ${short(retry.text)}`);
-  check("S3 DB state C after retry", (await dbStatus(id)) === "CONFIRMED", `C=${await dbStatus(id)}`);
+  await checkDbStatus("S3 DB state C after retry", "C", id, "CONFIRMED");
 }
 
 /** S4 — after the app was stopped and started again. */
@@ -284,8 +289,8 @@ async function s4() {
   const state = loadState();
   const idA = storedId(state, "A");
   const idC = storedId(state, "C");
-  check("S4 DB A still CONFIRMED", (await dbStatus(idA)) === "CONFIRMED", `A=${await dbStatus(idA)}`);
-  check("S4 DB C still CONFIRMED", (await dbStatus(idC)) === "CONFIRMED", `C=${await dbStatus(idC)}`);
+  await checkDbStatus("S4 DB A still CONFIRMED", "A", idA, "CONFIRMED");
+  await checkDbStatus("S4 DB C still CONFIRMED", "C", idC, "CONFIRMED");
 
   const mine = await call("/api/reservations/mine", "GET", undefined, state.user1Cookie);
   const rows = rowsOf(mine.json);
@@ -301,7 +306,7 @@ async function s4() {
   const approved = await approve(state, id);
   check("S4 approve D after restart", approved.status === 200 && approved.json?.status === "CONFIRMED",
     `${approved.status} ${short(approved.text)}`);
-  check("S4 DB state D", (await dbStatus(id)) === "CONFIRMED", `D=${await dbStatus(id)}`);
+  await checkDbStatus("S4 DB state D", "D", id, "CONFIRMED");
 }
 
 const phases: Record<string, () => Promise<void>> = { setup, s1, s2, s3, s4 };

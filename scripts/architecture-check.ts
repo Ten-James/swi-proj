@@ -22,6 +22,19 @@ async function sourceFiles(directory: string): Promise<string[]> {
   return nested.flat();
 }
 
+/** Every Route Handler file regardless of extension (route.ts/tsx/js/jsx/mjs). */
+async function routeFiles(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      const fullPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) return routeFiles(fullPath);
+      return /^route\.(?:ts|tsx|js|jsx|mjs)$/.test(entry.name) ? [fullPath] : [];
+    }),
+  );
+  return nested.flat();
+}
+
 async function main() {
   const violations: string[] = [];
   for (const file of await sourceFiles(sourceRoot)) {
@@ -41,16 +54,23 @@ async function main() {
 
   // C10: every Route Handler must run inside withApiErrors, otherwise a DB outage in it
   // returns an empty 500 and is logged without operation, method or path.
+  // Text check: definitions must be `export const M = withApiErrors(`; re-exports
+  // (`export { h as GET }`, `export * from`) cannot be verified and are rejected.
   const unguarded: string[] = [];
-  for (const file of await sourceFiles(path.join(sourceRoot, "app"))) {
-    if (path.basename(file) !== "route.ts") continue;
+  const method = "GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS";
+  for (const file of await routeFiles(path.join(sourceRoot, "app"))) {
     const source = await readFile(file, "utf8");
     const relative = path.relative(process.cwd(), file);
     for (const match of source.matchAll(
-      /export\s+(?:async\s+)?(?:function\s+|const\s+)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b(\s*=\s*withApiErrors\s*\()?/g,
+      new RegExp(`export\\s+(?:async\\s+)?(?:function\\s+|const\\s+|let\\s+|var\\s+)(${method})\\b(\\s*=\\s*withApiErrors\\s*\\()?`, "g"),
     )) {
       if (!match[2]) unguarded.push(`${relative} ${match[1]}`);
     }
+    for (const match of source.matchAll(/export\s*\{([^}]*)\}/g)) {
+      const names = match[1].match(new RegExp(`\\b(${method})\\b`, "g"));
+      if (names) unguarded.push(`${relative} re-export ${names.join(",")}`);
+    }
+    if (/export\s*\*\s*from/.test(source)) unguarded.push(`${relative} export *`);
   }
   assert.deepEqual(
     unguarded,

@@ -46,7 +46,12 @@ export function describeError(error: unknown) {
       typeof record.meta?.driverAdapterError?.cause?.kind === "string"
         ? record.meta.driverAdapterError.cause.kind
         : undefined,
-    message: (lines.at(-1) ?? "").slice(0, 200),
+    // Validation and other Prisma client errors may quote argument values (e-mail, note):
+    // their type, code and call are enough. Known request errors end with a fixed description.
+    message:
+      error.name.startsWith("PrismaClient") && error.name !== "PrismaClientKnownRequestError"
+        ? undefined
+        : (lines.at(-1) ?? "").slice(0, 200),
     stack: stackFrames(error),
   };
 }

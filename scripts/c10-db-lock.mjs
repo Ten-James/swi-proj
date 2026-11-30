@@ -4,15 +4,16 @@
 //
 //   node scripts/c10-db-lock.mjs <path-to-test.db> <holdSeconds>
 import Database from "better-sqlite3";
+import { testDatabase } from "./c10-test-db.mjs";
 
-const [dbPath, holdSecondsArg = "8"] = process.argv.slice(2);
+const [dbArg, holdSecondsArg = "8"] = process.argv.slice(2);
 
-// Only the file name counts: a "test" directory must not let a real DB through.
-const fileName = (dbPath ?? "").split("?")[0].split(/[\\/]/).at(-1) ?? "";
-if (!/test/i.test(fileName)) {
-  console.error(`Refusing: '${fileName}' is not an isolated test database (file name must contain 'test').`);
+const target = testDatabase(dbArg);
+if (!target) {
+  console.error(`Refusing: '${dbArg ?? ""}' is not an isolated test database (file name must contain the word 'test').`);
   process.exit(2);
 }
+const dbPath = target.path;
 
 // setTimeout(NaN) fires at once, which would silently skip the outage.
 const holdSeconds = Number(holdSecondsArg);
