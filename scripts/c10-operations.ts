@@ -10,6 +10,7 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { prisma } from "../src/lib/prisma";
 
 const API_URL = process.env.API_URL ?? "http://localhost:3010";
@@ -18,8 +19,11 @@ const STATE_FILE = process.env.C10_STATE ?? "";
 const PASSWORD = "C10Test123!";
 const LOCK_SECONDS = 8; // > better-sqlite3 default busy timeout (5 s)
 
-if (!/test/i.test(DATABASE_URL)) {
-  console.error("Refusing: DATABASE_URL must point to an isolated test database (name contains 'test').");
+// Only the file name counts: a "test" directory or query fragment must not let a real DB through.
+const DB_PATH = DATABASE_URL.replace(/^file:/, "").split("?")[0];
+const DB_FILE = DB_PATH.split(/[\\/]/).at(-1) ?? "";
+if (!/test/i.test(DB_FILE)) {
+  console.error(`Refusing: database file '${DB_FILE}' is not an isolated test database (file name must contain 'test').`);
   process.exit(2);
 }
 if (!STATE_FILE) {
@@ -74,6 +78,19 @@ async function call(path: string, method = "GET", body?: unknown, cookie?: strin
   };
 }
 
+/** A failed create must stop the phase, not leave the id "undefined" for later steps. */
+function requireId(label: string, result: { status: number; json: Record<string, unknown> | null }) {
+  const id = result.json?.id;
+  if (typeof id !== "string") throw new Error(`${label}: no Reservation id (HTTP ${result.status}) - stopping phase`);
+  return id;
+}
+
+function storedId(state: State, key: string) {
+  const id = state.reservations[key];
+  if (!id) throw new Error(`Reservation ${key} missing from state - run the earlier phase first`);
+  return id;
+}
+
 const rowsOf = (json: unknown) =>
   Array.isArray(json) ? (json as Array<{ id: string; status: string }>) : [];
 const short = (text: string) => (text.length > 160 ? `${text.slice(0, 160)}…` : text);
@@ -126,7 +143,7 @@ async function s1() {
   const created = await create(state, state.user1Cookie, iso(10), iso(11));
   check("S1 create A", created.status === 201 && created.json?.status === "PENDING_APPROVAL",
     `${created.status} ${short(created.text)}`);
-  const id = String(created.json?.id);
+  const id = requireId("S1 create A", created);
   state.reservations.A = id;
 
   // Overlapping request of another User while A is still pending: allowed, PENDING_APPROVAL does
@@ -134,7 +151,7 @@ async function s1() {
   const pending = await create(state, state.user2Cookie, iso(10, 30), iso(11, 30));
   check("S1 create overlapping B while A pending", pending.status === 201 && pending.json?.status === "PENDING_APPROVAL",
     `${pending.status} ${short(pending.text)}`);
-  state.reservations.B = String(pending.json?.id);
+  state.reservations.B = requireId("S1 create B", pending);
   saveState(state);
 
   const approved = await approve(state, id);
@@ -150,7 +167,8 @@ async function s1() {
 /** S2 — confirming an overlapping Reservation must be refused, data unchanged. */
 async function s2() {
   const state = loadState();
-  const id = state.reservations.B;
+  const id = storedId(state, "B");
+  const idA = storedId(state, "A");
   const approved = await approve(state, id);
   check("S2 approve overlapping B refused", approved.status === 409 && approved.json?.code === "AGENT_UNAVAILABLE",
     `${approved.status} ${short(approved.text)}`);
@@ -163,8 +181,7 @@ async function s2() {
     `${created.status} ${short(created.text)}`);
   const afterCount = await prisma.reservation.count({ where: { agentId: state.agentId } });
   check("S2 DB no row stored by refused Create", afterCount === before, `rows ${before} -> ${afterCount}`);
-  check("S2 DB state A unchanged", (await dbStatus(state.reservations.A)) === "CONFIRMED",
-    `A=${await dbStatus(state.reservations.A)}`);
+  check("S2 DB state A unchanged", (await dbStatus(idA)) === "CONFIRMED", `A=${await dbStatus(idA)}`);
 
   const confirmed = await prisma.reservation.count({
     where: { agentId: state.agentId, status: "CONFIRMED", startTime: { lt: new Date(iso(11, 30)) }, endTime: { gt: new Date(iso(10, 30)) } },
@@ -172,27 +189,53 @@ async function s2() {
   check("S2 DB exactly one CONFIRMED in the overlapping window", confirmed === 1, `count=${confirmed}`);
 }
 
-function holdLock(): Promise<{ locked: Promise<string>; released: Promise<string> }> {
-  const dbPath = DATABASE_URL.replace(/^file:/, "");
-  const child = spawn(process.execPath, ["scripts/c10-db-lock.mjs", dbPath, String(LOCK_SECONDS)]);
-  let resolveLocked: (line: string) => void = () => {};
-  let resolveReleased: (line: string) => void = () => {};
-  const locked = new Promise<string>((resolve) => (resolveLocked = resolve));
-  const released = new Promise<string>((resolve) => (resolveReleased = resolve));
+interface LockSignal {
+  ok: boolean;
+  line: string;
+}
+
+/**
+ * Starts the lock holder. `locked` settles with ok=false on spawn error, early
+ * exit, signal or timeout, so S3 never runs its "outage" request without a lock
+ * and never hangs waiting for one.
+ */
+function holdLock() {
+  const script = path.join(process.cwd(), "scripts", "c10-db-lock.mjs");
+  const child = spawn(process.execPath, [script, DB_PATH, String(LOCK_SECONDS)]);
+  let resolveLocked: (signal: LockSignal) => void = () => {};
+  let resolveReleased: (signal: LockSignal) => void = () => {};
+  const locked = new Promise<LockSignal>((resolve) => (resolveLocked = resolve));
+  const released = new Promise<LockSignal>((resolve) => (resolveReleased = resolve));
+  const fail = (line: string) => {
+    resolveLocked({ ok: false, line });
+    resolveReleased({ ok: false, line });
+  };
+  const timer = setTimeout(() => {
+    child.kill();
+    fail("LOCK FAILED: no LOCKED line within 5 s");
+  }, 5000);
+
   child.stdout.on("data", (chunk: Buffer) => {
     for (const line of chunk.toString().split(/\r?\n/).filter(Boolean)) {
-      if (line.startsWith("LOCKED")) resolveLocked(line);
-      if (line.startsWith("RELEASED")) resolveReleased(line);
+      if (line.startsWith("LOCKED")) {
+        clearTimeout(timer);
+        resolveLocked({ ok: true, line });
+      }
+      if (line.startsWith("RELEASED")) resolveReleased({ ok: true, line });
     }
   });
   child.stderr.on("data", (chunk: Buffer) => console.error(`lock: ${chunk.toString().trim()}`));
-  child.on("exit", (code) => {
-    if (code !== 0) {
-      resolveLocked(`LOCK FAILED exit ${code}`);
-      resolveReleased(`LOCK FAILED exit ${code}`);
-    }
+  child.on("error", (error) => {
+    clearTimeout(timer);
+    fail(`LOCK FAILED: ${error.message}`);
   });
-  return Promise.resolve({ locked, released });
+  child.on("exit", (code, signal) => {
+    clearTimeout(timer);
+    // Promises settle once: after a normal LOCKED/RELEASED this is a no-op.
+    if (code !== 0) fail(`LOCK FAILED: exit code ${code} signal ${signal}`);
+    else resolveReleased({ ok: false, line: "LOCK FAILED: exited without RELEASED" });
+  });
+  return { locked, released };
 }
 
 /** S3 — DB unavailable during Approve, then restored. No blind retry. */
@@ -200,18 +243,28 @@ async function s3() {
   const state = loadState();
   const created = await create(state, state.user1Cookie, iso(13), iso(14));
   check("S3 create C (before outage)", created.status === 201, `${created.status} ${short(created.text)}`);
-  const id = String(created.json?.id);
+  const id = requireId("S3 create C", created);
   state.reservations.C = id;
   saveState(state);
 
-  const { locked, released } = await holdLock();
-  note(await locked);
+  const { locked, released } = holdLock();
+  const lock = await locked;
+  note(lock.line);
+  if (!lock.ok) {
+    check("S3 database lock acquired", false, lock.line);
+    return;
+  }
   const during = await approve(state, id);
   note(`approve C during outage -> ${during.status} after ${during.ms} ms, content-type body: ${short(during.text) || "<empty>"}`);
   check("S3 approve during outage fails with 5xx", during.status >= 500, `status ${during.status}`);
   check("S3 client gets JSON error body", during.json?.error === "Internal server error",
     during.json ? JSON.stringify(during.json) : "non-JSON body");
-  note(await released);
+  const release = await released;
+  note(release.line);
+  if (!release.ok) {
+    check("S3 database lock released", false, release.line);
+    return;
+  }
 
   // Outcome of the write is unknown to the client: inspect the DB before any retry.
   const after = await dbStatus(id);
@@ -229,20 +282,20 @@ async function s3() {
 /** S4 — after the app was stopped and started again. */
 async function s4() {
   const state = loadState();
-  check("S4 DB A still CONFIRMED", (await dbStatus(state.reservations.A)) === "CONFIRMED",
-    `A=${await dbStatus(state.reservations.A)}`);
-  check("S4 DB C still CONFIRMED", (await dbStatus(state.reservations.C)) === "CONFIRMED",
-    `C=${await dbStatus(state.reservations.C)}`);
+  const idA = storedId(state, "A");
+  const idC = storedId(state, "C");
+  check("S4 DB A still CONFIRMED", (await dbStatus(idA)) === "CONFIRMED", `A=${await dbStatus(idA)}`);
+  check("S4 DB C still CONFIRMED", (await dbStatus(idC)) === "CONFIRMED", `C=${await dbStatus(idC)}`);
 
   const mine = await call("/api/reservations/mine", "GET", undefined, state.user1Cookie);
   const rows = rowsOf(mine.json);
   check("S4 pre-restart session still accepted", mine.status === 200, `GET /api/reservations/mine ${mine.status}`);
-  check("S4 API shows A CONFIRMED", rows.some((r) => r.id === state.reservations.A && r.status === "CONFIRMED"),
+  check("S4 API shows A CONFIRMED", rows.some((r) => r.id === idA && r.status === "CONFIRMED"),
     `${rows.length} rows`);
 
   const created = await create(state, state.user1Cookie, iso(15), iso(16));
   check("S4 create D after restart", created.status === 201, `${created.status} ${short(created.text)}`);
-  const id = String(created.json?.id);
+  const id = requireId("S4 create D", created);
   state.reservations.D = id;
   saveState(state);
   const approved = await approve(state, id);

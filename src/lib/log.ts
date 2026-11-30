@@ -21,10 +21,13 @@ export function logEvent(level: Level, fields: LogFields) {
   else console.log(line);
 }
 
+const MAX_STACK_FRAMES = 8;
+
 /**
- * Error type for diagnosis without leaking data: Prisma validation messages can
- * echo query arguments, so only the error code, the failing Prisma call, the
- * driver error kind and the last message line (truncated) are kept.
+ * Error type and origin for diagnosis without leaking data: Prisma validation
+ * messages can echo query arguments, so only the error code, the failing Prisma
+ * call, the driver error kind, the last message line (truncated) and the stack
+ * frames (`at …` lines only — never the message part of `error.stack`) are kept.
  */
 export function describeError(error: unknown) {
   if (!(error instanceof Error)) return { errorType: typeof error };
@@ -44,5 +47,15 @@ export function describeError(error: unknown) {
         ? record.meta.driverAdapterError.cause.kind
         : undefined,
     message: (lines.at(-1) ?? "").slice(0, 200),
+    stack: stackFrames(error),
   };
+}
+
+function stackFrames(error: Error) {
+  const frames = (error.stack ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("at "))
+    .slice(0, MAX_STACK_FRAMES);
+  return frames.length > 0 ? frames.join(" | ") : undefined;
 }
