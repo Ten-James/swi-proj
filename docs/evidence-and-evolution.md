@@ -778,3 +778,11 @@ route)"`), ale klient dostane prázdnou framework 500 místo JSON kontraktu
 - `npm run test:architecture` nově vyžaduje, aby každý export Route Handleru
   (`route.ts/tsx/js/jsx/mjs`) byl `withApiErrors(...)`. Re-exporty a `export *` jsou
   odmítnuty, protože je textová kontrola neumí ověřit.
+
+Ověření (merge `334c5c6`, Windows 11, Node v24.14.0): `npm run verify` → všechny kroky
+**PASS** kromě C10 log kontraktu. S1–S4 **PASS**; během výpadku POST vrátil
+`500 {"error":"Internal server error"}` a obě okna S3a/S3b mají událost
+`technical_failure` pro každý selhaný požadavek. Jediná neprošlá kontrola je
+„stop: událost `app_stop`“. Stejně selže i nezměněný `origin/main` na Windows:
+SIGTERM tam proces ukončí bez handleru `exit`. Nejde tedy o důsledek této úpravy;
+CI běží na Linuxu.
