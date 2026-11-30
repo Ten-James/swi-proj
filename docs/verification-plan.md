@@ -188,3 +188,18 @@ Approval attempted with `currentTime == startTime` → `EXPIRED`; approval rejec
 
 Two conflicting Create / Approve operations execute concurrently → at most one
 Reservation reaches `CONFIRMED`.
+
+---
+
+# C10 — Operational situations
+
+Run with `scripts/c10-operations.ts` against an isolated test DB. Results are in
+[evidence-and-evolution.md](evidence-and-evolution.md#c10--provozní-situace-a-logy).
+
+- valid Create + Approve → `CONFIRMED` in DB; no log record needed;
+- Approve of an overlapping pending Reservation → `409 AGENT_UNAVAILABLE`, state
+  unchanged; no log record needed;
+- DB unavailable during Approve → JSON `500` and one structured error record;
+  state is checked in the DB before any retry;
+- restart → confirmed Reservations and Sessions survive, the next operation
+  succeeds, the log shows a new `app_start`.

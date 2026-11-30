@@ -1,8 +1,13 @@
 # C10 — implementation plan (operational situations and logs)
 
 Plan for a later Claude session. Analysis was done on `main` @ `61b4b4c`
-(2026-11-16). Nothing in this plan has been executed yet; items marked
-**HYPOTHESIS** were derived from reading code and must be confirmed by running.
+(2026-11-16). Items marked **HYPOTHESIS** were derived from reading code.
+
+**Status (2026-11-30): executed.** Results are in
+[evidence-and-evolution.md](evidence-and-evolution.md#c10--provozní-situace-a-logy).
+The S3 hypothesis was confirmed. The plan's S2 expectation was wrong: Create
+already refuses an overlap with a `CONFIRMED`, so B must be created while A is
+still pending.
 
 Assignment summary: on a local, isolated instance exercise four situations
 (successful confirm, rejected collision, technical fault + recovery, restart),

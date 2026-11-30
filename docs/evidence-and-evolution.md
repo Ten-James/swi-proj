@@ -302,3 +302,104 @@ Spuštěno 2026-10-19 na čisté SQLite (`db:deploy` + `db:seed`) a `next dev`:
   ADR-001; útočník jím může dočasně zablokovat přihlášení cizího e-mailu.
 - `BR-06` a v0.2.1 čekají na schválení týmem ([team-approval.md](team-approval.md)).
 
+## C10 — Provozní situace a logy
+
+**Testovaný commit:** `bb4ca71` (logování + skripty). Běh „před změnou“:
+kód `61b4b4c`. Postup: [c10-plan.md](c10-plan.md).
+
+**Prostředí:** izolovaná SQLite `c10-test.db` (`db:deploy` + `db:seed`),
+`next build` + `next start -p 3010`, stdout/stderr do souboru. Situace spouští
+`scripts/c10-operations.ts <setup|s1|s2|s3|s4>`. Stav se ověřuje přímým dotazem
+do DB přes Prisma, ne z logu. Testovací Agent má `requiresApproval = true`, takže
+„potvrzení“ je OP-05 Approve (`PENDING_APPROVAL → CONFIRMED`).
+
+| Situace | Očekávaný a skutečný výsledek | Jak jste správnost ověřili | Co ukazují logy / je log potřeba? |
+|---|---|---|---|
+| Úspěšné potvrzení | Očekáváno: Create `201 PENDING_APPROVAL`, Approve `200 CONFIRMED`. Skutečně: stejně. | DB: řádek A má `CONFIRMED`; `GET /api/reservations` vrací A jako `CONFIRMED`. | Nic, záměrně. Důkazem je odpověď a uložený stav. Log není potřeba. |
+| Zamítnutá kolize | Očekáváno: Approve překrývající se B → `409 AGENT_UNAVAILABLE`, B zůstává `PENDING_APPROVAL`. Skutečně: stejně. Navíc překrývající se Create → `409`, nic se neuložilo. | DB: B `PENDING_APPROVAL`, A `CONFIRMED`, v okně právě 1 `CONFIRMED`, počet řádků Agenta beze změny (2 → 2). | Nic, záměrně. Jde o běžné doménové zamítnutí: klient dostane stav i `code`, provoz nic nedělá a specifikace nemá požadavek na audit. Log by byl jen šum: 5 běhů C02 (stovky odpovědí 4xx) zanechalo 0 řádků v error logu. |
+| Technická porucha a obnova | Očekáváno: Approve C při nedostupné DB → `500`, stav beze změny, v logu čas, operace, typ chyby a výsledek. **Před změnou:** `500` s prázdným tělem po 6,6 s; v logu typ chyby (`P1008`, `SocketTimeout`), ale chyběl čas, endpoint i reakce aplikace. **Po změně:** `500 {"error":"Internal server error"}` po 6,7 s a jeden strukturovaný řádek. | DB až po uvolnění zámku: C stále `PENDING_APPROVAL`, takže zápis neproběhl. Teprve potom opakovaný Approve → `200`, DB `CONFIRMED`. | Ano, log je potřeba. Řádek uvádí, kdy (07:30:57.215Z), kde (`OP-05`, `PATCH …/decision`, `prisma.session.findUnique()`), co (`P1008 SocketTimeout`) a jak aplikace reagovala (`500`, 6648 ms). Obnova se v logu neprojeví; je vidět jen podle další úspěšné odpovědi. |
+| Restart aplikace | Očekáváno: A a C zůstanou `CONFIRMED`, Session z doby před restartem platí, další operace projde. Skutečně: stejně. Create D `201` a Approve D `200`. | DB: A, C, D `CONFIRMED`. API: `GET /api/reservations/mine` se starou cookie `200`. | Zastavení není vidět vůbec: log končí posledním požadavkem. Start je vidět jako nový řádek `app_start` s jiným `pid` (36984 → 24252). Mezeru mezi řádky nelze odlišit od nečinnosti. |
+
+**Jak byla DB znepřístupněna:** `scripts/c10-db-lock.mjs` drží 8 s
+`BEGIN EXCLUSIVE` nad testovací DB (`journal_mode=delete`, takže blokuje i čtení)
+a potom provede `ROLLBACK`, tedy žádný zápis. 8 s je víc než výchozí busy
+timeout better-sqlite3 (5 s), který Prisma adaptér nemění. Selhalo už ověření
+Session, tedy první dotaz requestu. Proto se chyba před změnou nedostala do
+`apiErrorResponse` a Next.js vrátil prázdnou 500.
+
+### Ukázky logů
+
+Před změnou (`61b4b4c`, stderr, zkráceno):
+
+```text
+⨯ Error [PrismaClientKnownRequestError]:
+Invalid `prisma.session.findUnique()` invocation:
+Operation has timed out
+    at async i (…\.next\server\chunks\_0htkyro._.js:1:22210)
+  code: 'P1008', meta: { modelName: 'Session', driverAdapterError: … SocketTimeout }
+```
+
+Po změně (`bb4ca71`), porucha v S3 a start z S4:
+
+```json
+{"ts":"2026-11-30T07:30:57.215Z","level":"error","component":"api","event":"request_failed","operation":"OP-05 decide reservation","method":"PATCH","path":"/api/reservations/cmx2y889y0007jccgt5colaw9/decision","durationMs":6648,"errorType":"PrismaClientKnownRequestError","errorCode":"P1008","prismaCall":"prisma.session.findUnique()","model":"Session","driverError":"SocketTimeout","message":"Operation has timed out","response":500,"outcome":"request aborted; client cannot know whether a write committed - verify state before retry"}
+{"ts":"2026-11-30T07:31:12.615Z","level":"info","component":"server","operation":"startup","event":"app_start","pid":24252,"nodeEnv":"production","database":"c10-test.db"}
+```
+
+### Změna logování (minimální)
+
+- `src/lib/log.ts`: jeden JSON řádek na událost. Z chyby se bere jen kód,
+  volání Prismy, druh chyby driveru a poslední řádek zprávy, protože validační
+  chyby Prismy umí vypsat argumenty dotazu. Neloguje se tělo requestu, cookie,
+  token, e-mail, jméno ani poznámka.
+- `withApiErrors(operation, handler)` v `api-error-response.ts` obaluje celý
+  Route Handler včetně `getCurrentUser()`. Všech 11 endpointů tak při poruše
+  vrací JSON 500 a zapíše operaci a cestu. Odpovědi 2xx a 4xx se nezměnily
+  (C02 31/31).
+- `src/instrumentation.ts`: `register()` zapíše `app_start`, `onRequestError`
+  zachytí chyby mimo API (renderování stránek).
+
+### Shrnutí
+
+- **Co logovat:** technické poruchy (čas, operace/endpoint, typ chyby, reakce)
+  a start procesu. Běžný úspěch a doménové zamítnutí ne, protože jejich
+  důkazem je odpověď a stav. Zamítnutí by mělo smysl logovat jen při požadavku
+  na audit, který specifikace nemá.
+- **Co jsme z logů skutečně zjistili:** kdy a ve které operaci porucha
+  nastala, že selhalo už čtení Session (ne zápis Reservation), že šlo o timeout
+  zámku DB a že klient dostal 500 po 6,6 s. Dále že proces znovu nastartoval
+  a nad kterou DB běží.
+- **Co jsme museli ověřit jinak:** že po poruše zůstal C v
+  `PENDING_APPROVAL` (dotaz do DB, teprve pak opakování zápisu), že A přežil
+  restart, že se zamítnutá kolize nic nezapsala, že stará Session platí, a
+  kdy byla DB zase dostupná. Log stav DB nedokazuje.
+
+### Ověření
+
+| Kontrola (proti testovací instanci, `bb4ca71`) | Výsledek |
+|---|---|
+| `c10-operations.ts` S1–S4 | **PASS** — všechny kontroly |
+| `npm run test:c02` | **PASS** — 31/31 (viz poznámka níže) |
+| `npm run test:c05` | **PASS** — 20/20 |
+| `npm run test:api-persistence` | **PASS** |
+| `npm run test:architecture`, `lint`, `typecheck`, `build` | **PASS** |
+
+**Poznámka k C02 (nestabilní test, mimo C10):** scénář „OP-04 expires
+PENDING_APPROVAL at the cancellation boundary“ na `bb4ca71` selhal 3× během
+jedné minuty (`200 CANCELLED` místo `409 EXPIRED`) a potom 5× prošel. Baseline
+`61b4b4c` ve stejné době prošel 3×. Fixture zapisuje `startTime = new Date()` v
+procesu testu, takže rezerva je 0 ms. `CANCELLED` znamená, že čas serveru byl
+dřív než čas zapsaný testem, tedy hodiny obou procesů se rozcházely. Změna C10
+na serveru jen přidává práci, a tím by výsledek posunula k `EXPIRED`, ne
+obráceně. Doporučení: posunout `startTime` o −1 s; přesnou hranici už pokrývá
+unit test C05.
+
+### Zbývající riziko / omezení
+
+- Zastavení aplikace se nikam nezapisuje. Na Windows `taskkill /F` nepošle
+  signál, takže handler pro SIGTERM by nešel ověřit a nepřidali jsme ho.
+- Obnova DB se v logu neprojeví; je vidět jen podle další úspěšné odpovědi.
+- Log jde jen na stdout/stderr procesu: rotaci ani uchování neřešíme.
+- Výpadek jsme simulovali zámkem SQLite. Jiné poruchy (chybějící soubor,
+  plný disk) nebyly testovány.
+
