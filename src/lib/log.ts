@@ -1,0 +1,48 @@
+/**
+ * Minimal structured log (C10): one JSON line per event on stdout/stderr.
+ *
+ * Logged on purpose: technical failures and process start. Not logged: normal
+ * success and domain rejections (4xx) — the HTTP response and the stored state
+ * are their evidence. Never pass request bodies, cookies, tokens, passwords,
+ * e-mails, names or Reservation notes; ids are fine.
+ */
+type Level = "info" | "error";
+
+export interface LogFields {
+  component: string;
+  operation: string;
+  event: string;
+  [key: string]: string | number | boolean | undefined;
+}
+
+export function logEvent(level: Level, fields: LogFields) {
+  const line = JSON.stringify({ ts: new Date().toISOString(), level, ...fields });
+  if (level === "error") console.error(line);
+  else console.log(line);
+}
+
+/**
+ * Error type for diagnosis without leaking data: Prisma validation messages can
+ * echo query arguments, so only the error code, the failing Prisma call, the
+ * driver error kind and the last message line (truncated) are kept.
+ */
+export function describeError(error: unknown) {
+  if (!(error instanceof Error)) return { errorType: typeof error };
+  const record = error as Error & {
+    code?: unknown;
+    meta?: { modelName?: unknown; driverAdapterError?: { cause?: { kind?: unknown } } };
+  };
+  const lines = error.message.split("\n").map((line) => line.trim()).filter(Boolean);
+  const prismaCall = /Invalid `([^`]+)` invocation/.exec(error.message)?.[1];
+  return {
+    errorType: error.name,
+    errorCode: typeof record.code === "string" ? record.code : undefined,
+    prismaCall,
+    model: typeof record.meta?.modelName === "string" ? record.meta.modelName : undefined,
+    driverError:
+      typeof record.meta?.driverAdapterError?.cause?.kind === "string"
+        ? record.meta.driverAdapterError.cause.kind
+        : undefined,
+    message: (lines.at(-1) ?? "").slice(0, 200),
+  };
+}

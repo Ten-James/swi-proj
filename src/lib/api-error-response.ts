@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ApiError } from "@/lib/api-error";
+import { describeError, logEvent } from "@/lib/log";
 import { ReservationRuleViolation, type ReservationRuleCode } from "@/lib/reservation-policy";
 
 const ruleViolationStatus: Record<ReservationRuleCode, number> = {
@@ -12,7 +13,19 @@ const ruleViolationStatus: Record<ReservationRuleCode, number> = {
   AGENT_UNAVAILABLE: 409,
 };
 
-export function apiErrorResponse(error: unknown) {
+interface RequestContext {
+  operation: string;
+  method?: string;
+  path?: string;
+  durationMs?: number;
+}
+
+/**
+ * Domain rejections are expected outcomes: the response (status + `code`) is
+ * their record, so they are not logged. Anything else is a technical failure
+ * and gets one structured error line.
+ */
+export function apiErrorResponse(error: unknown, context: RequestContext = { operation: "unknown" }) {
   if (error instanceof ApiError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
@@ -22,6 +35,37 @@ export function apiErrorResponse(error: unknown) {
       { status: ruleViolationStatus[error.code] },
     );
   }
-  console.error(error);
+  logEvent("error", {
+    component: "api",
+    event: "request_failed",
+    ...context,
+    ...describeError(error),
+    response: 500,
+    outcome: "request aborted; client cannot know whether a write committed - verify state before retry",
+  });
   return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+}
+
+/**
+ * Guards the whole Route Handler, including the session lookup, so that a
+ * database outage anywhere in the request is logged with its operation and
+ * answered with the JSON 500 instead of an empty framework error page.
+ */
+export function withApiErrors<Context = unknown>(
+  operation: string,
+  handler: (request: Request, context: Context) => Promise<Response>,
+) {
+  return async (request: Request, context: Context): Promise<Response> => {
+    const started = Date.now();
+    try {
+      return await handler(request, context);
+    } catch (error) {
+      return apiErrorResponse(error, {
+        operation,
+        method: request.method,
+        path: new URL(request.url).pathname,
+        durationMs: Date.now() - started,
+      });
+    }
+  };
 }
