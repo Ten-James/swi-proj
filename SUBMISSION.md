@@ -93,7 +93,7 @@ tagy a commity uvedenými v jednotlivých záznamech.
 | C09 — výsledek změny, review, integrace a regrese, build/CI, čistý checkout, release | [docs/evidence/c09-integrace-a-release.md](docs/evidence/c09-integrace-a-release.md); `scripts/cr08-acceptance-tests.ts`, `scripts/verify.ts`, `.github/workflows/ci.yml`; tag `v0.3.0-rc.1` (`3c55a14`, doplněn 2026-12-04), CI run 43901368574 **success**. **Mezera:** peer review CR-08 a nezávislý čistý checkout jiným členem nejsou zaznamenány (**PENDING**); Specification v0.3 schválena dodatečně 2026-12-04 (KOL0603) |
 | C10 — čtyři provozní situace, pozorované výsledky a logy | [docs/evidence/c10-provoz-a-logy.md](docs/evidence/c10-provoz-a-logy.md); `scripts/c10-operational-trials.ts` (`npm run trial:c10`), `src/lib/ops-log.ts` |
 | C11 — všechny čtyři validační plány A–D | [docs/evidence/c11-validacni-plany.md](docs/evidence/c11-validacni-plany.md); fixture `scripts/validation-setup.ts`, oracle `scripts/validation-readback.ts`. Plány jsou připravené (2026-12-04), bez výsledků |
-| C12 — provedená validace, nálezy a závěr | [docs/evidence/c12-validace.md](docs/evidence/c12-validace.md). **Mezera:** sezení 2026-12-03 (proxy účastník P1) proběhlo, ale metoda, testovaná verze, výsledky a rozhodnutí nejsou zaznamenány. Záznam je **neúplný** |
+| C12 — provedená validace, nálezy a závěr | [docs/evidence/c12-validace.md](docs/evidence/c12-validace.md): sezení S1 2026-12-04 na `v0.4.0` (`c47c496`), proxy účastník P1, readback z `validation.db`. Nálezy F1 (zobrazení na telefonu), F2 (kontrast tmavého režimu), F3 (jednoduchý vzhled); rozhodnutí: CHANGE F1/F2 navrženo, neimplementováno; NO CHANGE F3. **Mezera:** plánované úlohy A1/A2 neproběhly, takže hlavní uživatelský cíl zůstal validací neověřený. Předběžné sezení 2026-12-03 není zaznamenáno |
 | Dokončení rozsahu v0.4 (UC4, UC5) | [docs/evidence/v0.4-dokonceni-rozsahu.md](docs/evidence/v0.4-dokonceni-rozsahu.md); `scripts/v04-acceptance-tests.ts` (`npm run test:v04`) |
 
 ## 5. Závěrečné technické zhodnocení
@@ -113,8 +113,11 @@ tagy a commity uvedenými v jednotlivých záznamech.
   serializaci zápisů v jednom procesu, takže nejde horizontálně škálovat. Pro více procesů
   nebo jinou DB jsou definované triggery přehodnocení ([C04 § 6](docs/evidence/c04-kvalita-a-mereni.md)).
 - **Co je neúplné, neověřené nebo blokované, a jaké riziko z toho plyne:**
-  - **C12 validace není zaznamenána.** Není doloženo, že produkt naplňuje cíl
-    skutečného uživatele, jen že splňuje specifikaci.
+  - **C12 validace jen částečná:** sezení 2026-12-04 přineslo nálezy k použitelnosti
+    (telefon, kontrast tmavého režimu), ale úlohy A1/A2 neproběhly. Že uživatel dokáže
+    zajistit a upravit rezervaci, doložila jen verifikace, ne validace. Nálezy F1/F2
+    jsou neopravené: na telefonu se přehled posouvá vodorovně a tmavý režim má slabší
+    čitelnost ([C12 § 5–6](docs/evidence/c12-validace.md)).
   - **C09 podmínky READY:** peer review CR-08 a nezávislý čistý checkout nejsou
     zaznamenány. Specifikace v0.3 byla schválena až dodatečně (2026-12-04), po release candidate.
   - **Riziko R-02, výpadek Agenta:** řešení není navrženo. Ruční přesun pomocí Edit
@@ -129,6 +132,7 @@ tagy a commity uvedenými v jednotlivých záznamech.
 - **Release decision:** **CONDITIONAL**, rozsah verze 0.4.0 (OP-01–OP-07).
   Technicky je verze připravená: build je reprodukovatelný a všechny automatické
   verifikace procházejí lokálně i v CI. Podmínky pro READY:
-  1. dokončit a zapsat C12 validaci podle [C11](docs/evidence/c11-validacni-plany.md);
+  1. provést pozorované úlohy A1/A2 podle [C11](docs/evidence/c11-validacni-plany.md) a
+     vypořádat nálezy F1/F2 z [C12](docs/evidence/c12-validace.md);
   2. zaznamenat peer review a nezávislý checkout;
 
