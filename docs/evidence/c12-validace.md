@@ -1,6 +1,6 @@
 # C12 — Záznam provedené validace
 
-> **Cvičení:** C12 · **Platí pro:** verze 0.4.0, commit `c47c496` (tag `v0.4.0`) · **Stav:** provedeno 2026-12-04, rozhodnutí navrženo (§ 6)
+> **Cvičení:** C12 · **Platí pro:** verze 0.4.0, commit `c47c496` (kód shodný s tagem `v0.4.0`; pozdější commity mění jen dokumentaci) · **Stav:** provedeno 2026-12-04, rozhodnutí navrženo (§ 6)
 
 Záznam skutečně provedeného validačního sezení. Plány jsou v [C11](c11-validacni-plany.md).
 Zapisuje se jen to, co se stalo. Pozorování účastníka jsou zapsaná podle sdělení
@@ -27,7 +27,7 @@ IND0040, ne doslovně. Technický stav ověřuje read-only výpis databáze (rea
 | Položka | Obsah |
 |---|---|
 | Datum a čas | 2026-12-04, aplikace připravena 07:50:47 UTC (`app_start`), readback 07:54:26 UTC |
-| Testovaná verze | commit `c47c496` (tag `v0.4.0`, verze 0.4.0), čistý pracovní strom; produkční build (`next build` + `next start`) |
+| Testovaná verze | commit `c47c496` (verze 0.4.0; kód shodný s tagem `v0.4.0`), čistý pracovní strom; produkční build (`next build` + `next start`) |
 | Prostředí | Linux, Node v26.8.1 (podle `app_start`), port 3000, dostupné i v lokální síti |
 | Data | `npm run validation:setup` těsně před sezením: izolovaná `validation.db`, 4 Agenti ze seedu, účastník P1, fixture 14. 1. 2027 |
 | Účastník a role | P1, proxy pro roli User. Stejná blízká osoba člena týmu IND0040 jako v S0, takže aplikaci už jednou viděl. Osobní údaje se nezaznamenávají |
