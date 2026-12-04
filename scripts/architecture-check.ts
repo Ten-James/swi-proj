@@ -4,9 +4,12 @@ import path from "node:path";
 
 const sourceRoot = path.join(process.cwd(), "src");
 const lifecycleOwner = path.normalize(path.join(sourceRoot, "lib", "reservation-service.ts"));
+const agentOwner = path.normalize(path.join(sourceRoot, "lib", "agent-service.ts"));
 // Any receiver (prisma, tx, aliases) plus raw SQL, which bypasses the model delegate.
 const mutationPattern =
   /\.reservation\.(?:create|createMany|update|updateMany|delete|deleteMany|upsert)\s*\(|\$executeRaw(?:Unsafe)?\b/g;
+// v0.4 (UC5): the Agent catalogue has one writer as well.
+const agentMutationPattern = /\.agent\.(?:create|createMany|update|updateMany|delete|deleteMany|upsert)\s*\(/g;
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -52,6 +55,20 @@ async function main() {
     `Reservation lifecycle mutation found outside its owner: ${violations.join(", ")}`,
   );
 
+  const agentWriters: string[] = [];
+  for (const file of await sourceFiles(sourceRoot)) {
+    if (path.normalize(file) === agentOwner) continue;
+    if (agentMutationPattern.test(await readFile(file, "utf8"))) {
+      agentWriters.push(path.relative(process.cwd(), file));
+    }
+    agentMutationPattern.lastIndex = 0;
+  }
+  assert.deepEqual(
+    agentWriters,
+    [],
+    `v0.4: Agent mutation found outside src/lib/agent-service.ts: ${agentWriters.join(", ")}`,
+  );
+
   // C10: every Route Handler must run inside withApiErrors, otherwise a DB outage in it
   // returns an empty 500 and is logged without operation, method or path.
   // Text check: definitions must be `export const M = withApiErrors(`; re-exports
@@ -90,6 +107,7 @@ async function main() {
   console.log("Rule: only src/lib/reservation-service.ts may persist Reservation lifecycle changes.");
   console.log("Rule (C05): src/lib/reservation-policy.ts has no imports (pure domain rules).");
   console.log("Rule (C10): every Route Handler export is wrapped in withApiErrors.");
+  console.log("Rule (v0.4): only src/lib/agent-service.ts may persist Agent catalogue changes.");
 }
 
 main().catch((error) => {

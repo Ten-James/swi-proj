@@ -682,7 +682,7 @@ async function main() {
     assert.deepEqual(statuses, [200, 409]);
   });
 
-  // C04 Quality & Measurement (docs/c04/quality-and-measurement.md): K concurrent requests, R repetitions.
+  // C04 Quality & Measurement (docs/evidence/c04-kvalita-a-mereni.md): K concurrent requests, R repetitions.
   const QC_K = 10;
   const QC_R = 5;
 

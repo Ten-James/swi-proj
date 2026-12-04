@@ -8,7 +8,7 @@ jobs:
   verify:
     # Same single command as locally (README, C09): lint, typecheck, unit and architecture
     # checks, isolated SQLite, production build, real HTTP + DB integration suites
-    # (C01, C02, C08, CR-08) and the release candidate manifest.
+    # (C01, C02, C08, CR-08, v0.4), C10 operational trials and the release candidate manifest.
     runs-on: ubuntu-latest
 
     steps:

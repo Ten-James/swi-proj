@@ -1,0 +1,732 @@
+verify: DATABASE_URL=file:./verify.db API_URL=http://localhost:3100 node=v26.8.1
+
+=== lint — npm run lint ===
+
+> swi-proj@0.4.0 lint
+> eslint
+
+--> lint: PASS (exit 0, 2.7 s)
+
+=== typecheck — npm run typecheck ===
+
+> swi-proj@0.4.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+--> typecheck: PASS (exit 0, 1.5 s)
+
+=== unit tests (C05 + BR-07 + v0.4) — npm run test:c05 ===
+
+> swi-proj@0.4.0 test:c05
+> tsx scripts/c05-unit-tests.ts
+
+PASS overlap: intersecting intervals overlap
+PASS overlap: touching boundary [9,10) and [10,11) does not overlap
+PASS overlap: containment overlaps
+PASS overlap: query bounds are strict (startTime < end, endTime > start)
+PASS initialStatus: approval agent starts PENDING_APPROVAL, others CONFIRMED
+PASS quota: below limit passes, at limit fails (QUOTA_EXCEEDED)
+PASS cancel: owner cancels CONFIRMED before startTime
+PASS cancel: cancellation exactly at startTime is rejected (AFTER_START)
+PASS cancel: repeated cancel is idempotent
+PASS cancel: stranger is refused (NOT_OWNER), admin may cancel
+PASS cancel: stale PENDING_APPROVAL at startTime expires instead of failing
+PASS cancel: terminal states REJECTED/EXPIRED cannot be cancelled (INVALID_STATE)
+PASS decision: only PENDING_APPROVAL can be decided (INVALID_STATE)
+PASS decision: at startTime pending expires regardless of decision
+PASS decision: before startTime REJECT is final, APPROVE needs confirm checks
+PASS confirm: inactive agent and later overlap are refused; activity is checked first
+PASS overlap rule: Create reports AGENT_UNAVAILABLE with its own message
+PASS future start: startTime at or before now is refused (START_IN_PAST)
+PASS slot granularity: grid is 15 minutes and the maximum is 240 minutes
+PASS slot granularity: aligned intervals pass, including the shortest slot and exactly 4 h
+PASS slot granularity: minute, second and millisecond misalignment is NOT_SLOT_ALIGNED
+PASS slot granularity: longer than 4 h is DURATION_EXCEEDED (4:15 and 72 h)
+PASS slot granularity: misalignment is reported before excessive duration
+PASS slot granularity: alignment is judged on the instant, whatever the offset
+PASS interval input: offsets required, start < end
+PASS login throttle: 5 attempts pass, 6th is locked; success or window end unlocks
+PASS edit: only the owner may edit; an Admin is not the owner
+PASS edit: only a CONFIRMED Reservation strictly before startTime is editable
+PASS edit: same Agent and interval is NOTE_ONLY, any other change is REVALIDATE
+PASS edit: BR-08 an approval-required target Agent is APPROVAL_REQUIRED
+PASS adapter: Create/Edit fields share BR-01 parsing, 500-char note and empty note = none
+PASS adapter: Agent fields require a 2–100 char name on create and typed flags
+C05 unit tests PASSED: 32/32
+--> unit tests (C05 + BR-07 + v0.4): PASS (exit 0, 0.2 s)
+
+=== architecture rules (C03/C05/C10/v0.4) — npm run test:architecture ===
+
+> swi-proj@0.4.0 test:architecture
+> tsx scripts/architecture-check.ts
+
+C03 architecture check PASSED
+Rule: only src/lib/reservation-service.ts may persist Reservation lifecycle changes.
+Rule (C05): src/lib/reservation-policy.ts has no imports (pure domain rules).
+Rule (C10): every Route Handler export is wrapped in withApiErrors.
+Rule (v0.4): only src/lib/agent-service.ts may persist Agent catalogue changes.
+--> architecture rules (C03/C05/C10/v0.4): PASS (exit 0, 0.2 s)
+
+=== reset isolated database — rm file:./verify.db ===
+Removed verify.db (fresh isolated database)
+--> reset isolated database: PASS (exit 0, 0 s)
+
+=== apply migrations — npm run db:deploy ===
+
+> swi-proj@0.4.0 db:deploy
+> prisma migrate deploy
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": SQLite database "verify.db" at "file:./verify.db"
+
+SQLite database verify.db created at file:./verify.db
+
+3 migrations found in prisma/migrations
+
+Applying migration `20260915071546_init`
+Applying migration `20261003121659_c02_approval_workflow`
+Applying migration `20261003131709_c02_authentication`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260915071546_init/
+    └─ migration.sql
+  └─ 20261003121659_c02_approval_workflow/
+    └─ migration.sql
+  └─ 20261003131709_c02_authentication/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+--> apply migrations: PASS (exit 0, 0.8 s)
+
+=== seed — npm run db:seed ===
+
+> swi-proj@0.4.0 db:seed
+> prisma db seed
+
+Loaded Prisma config from prisma.config.ts.
+
+Running seed command `tsx prisma/seed.ts` ...
+
+🌱  The seed command has been executed.
+--> seed: PASS (exit 0, 1 s)
+
+=== production build — npm run build ===
+
+> swi-proj@0.4.0 build
+> next build
+
+▲ Next.js 16.3.5 (Turbopack)
+✓ Running next.config.ts took 19ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 356ms
+  Running TypeScript ...
+  Finished TypeScript in 1218ms ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/16) ...
+  Generating static pages using 11 workers (4/16) 
+  Generating static pages using 11 workers (8/16) 
+  Generating static pages using 11 workers (12/16) 
+✓ Generating static pages using 11 workers (16/16) in 143ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /admin
+├ ƒ /api/admin/agents
+├ ƒ /api/admin/agents/[id]
+├ ƒ /api/admin/reservations
+├ ƒ /api/agents
+├ ƒ /api/auth/login
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/me
+├ ƒ /api/auth/register
+├ ƒ /api/availability
+├ ƒ /api/reservations
+├ ƒ /api/reservations/[id]
+├ ƒ /api/reservations/[id]/cancel
+├ ƒ /api/reservations/[id]/decision
+├ ƒ /api/reservations/mine
+└ ƒ /login
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+--> production build: PASS (exit 0, 4 s)
+
+=== start production server — next start -p 3100 ===
+Server ready at http://localhost:3100 (pid 2503802)
+--> start production server: PASS (exit 0, 0.6 s)
+
+=== API persistence spike (C01) — npm run test:api-persistence ===
+
+> swi-proj@0.4.0 test:api-persistence
+> tsx scripts/api-persistence-spike.ts
+
+C01 API persistence spike PASSED
+API reservation ID: cmx8p3e4i0002y2zhip99z37z
+DB  reservation ID: cmx8p3e4i0002y2zhip99z37z
+--> API persistence spike (C01): PASS (exit 0, 0.5 s)
+
+=== behaviour verification (C02) — npm run test:c02 ===
+
+> swi-proj@0.4.0 test:c02
+> tsx scripts/c02-verification.ts
+
+PASS  Authentication registers a User and returns the current session
+PASS  Authentication rejects an invalid password
+PASS  Registration cannot claim an existing account without a password
+PASS  Login is throttled after repeated failures
+PASS  Logout invalidates the active Session
+PASS  Reservation creation requires authentication
+PASS  Admin API requires the ADMIN role
+PASS  Malformed JSON payloads are rejected with 400, not 500
+PASS  OP-01 creates a CONFIRMED Reservation without approval
+PASS  OP-01 rejects an invalid zero-length interval
+PASS  OP-01 rejects a Reservation starting in the past (BR-06)
+PASS  OP-01 and OP-02 reject instants without an explicit offset
+PASS  OP-01 rejects a note longer than 500 characters
+PASS  OP-01 rejects an inactive Agent
+PASS  OP-01 enforces the active Reservation limit
+PASS  OP-02 applies half-open interval boundaries
+PASS  OP-03 allows at most one concurrent conflicting Create
+PASS  OP-04 cancels a future CONFIRMED Reservation idempotently
+PASS  OP-04 rejects cancellation at or after startTime
+PASS  v0.2 Create persists PENDING_APPROVAL without blocking availability
+PASS  BR-04 counts PENDING_APPROVAL toward the User limit
+PASS  OP-04 cancels a future PENDING_APPROVAL Reservation
+PASS  OP-04 expires PENDING_APPROVAL at the cancellation boundary
+PASS  OP-05 approves a valid pending Reservation
+PASS  OP-05 rejects an unauthorized decision
+PASS  OP-05 persists an Admin rejection
+PASS  OP-05 rechecks overlap that appeared while waiting
+PASS  OP-05 rechecks Agent activity at decision time
+PASS  REQ-12 expires pending approval at the start boundary
+PASS  REQ-10 allows at most one conflicting concurrent approval
+PASS  C04 QC-01 10 concurrent conflicting Creates confirm exactly one (x5)
+PASS  C04 QC-03 10 concurrent Creates cannot exceed the BR-04 limit (x5)
+PASS  C04 QC-04 database holds no overlapping CONFIRMED Reservations
+PASS  Global overview omits Reservation owner identity
+
+C02 verification PASSED
+--> behaviour verification (C02): PASS (exit 0, 4.8 s)
+
+=== baseline regression TC-C08-01/02 — npm run test:c08 ===
+
+> swi-proj@0.4.0 test:c08
+> tsx scripts/c08-baseline-tests.ts
+
+C08 baseline regression test cases (TC-C08-01, TC-C08-02)
+  commit       = f912f7f
+  API_URL      = http://localhost:3100
+  DATABASE_URL = file:./verify.db
+  started      = 2026-12-04T08:01:50.380Z
+
+TC-C08-01 — positive adjacent Create keeps BR-02
+  PASS  1 reset and prepare R1 with B1 CONFIRMED [10:00,11:00)
+        expected: fixture committed
+        actual:   B1 id cmx8p3i89000136zhn6vy3xsi
+  PASS  2 independently read stored rows of R1
+        expected: exactly 1 row: CONFIRMED [10:00,11:00), no overlapping CONFIRMED pair
+        actual:   CONFIRMED [2035-03-12T10:00:00.000Z, 2035-03-12T11:00:00.000Z)
+  PASS  3 POST /api/reservations B2 [11:00,12:00) as another User
+        expected: 201, status CONFIRMED (adjacent half-open intervals do not overlap)
+        actual:   201 {"id":"cmx8p3i8h005uy2zh2rqo5uh6","agentId":"cmx8p3i7z000036zhcdx89pr7","status":"CONFIRMED"}
+  PASS  4 read committed state of R1 in the test process
+        expected: 2 rows, both CONFIRMED: [10:00,11:00) and [11:00,12:00); stored B2 = returned id; 0 overlapping CONFIRMED pairs
+        actual:   CONFIRMED [2035-03-12T10:00:00.000Z, 2035-03-12T11:00:00.000Z); CONFIRMED [2035-03-12T11:00:00.000Z, 2035-03-12T12:00:00.000Z); B2=CONFIRMED [2035-03-12T11:00:00.000Z, 2035-03-12T12:00:00.000Z); overlapPairs=0
+  PASS  1 (repeat after reset) reset and prepare R1 with B1 CONFIRMED [10:00,11:00)
+        expected: fixture committed
+        actual:   B1 id cmx8p3i8p000236zh3zp3fcez
+  PASS  2 (repeat after reset) independently read stored rows of R1
+        expected: exactly 1 row: CONFIRMED [10:00,11:00), no overlapping CONFIRMED pair
+        actual:   CONFIRMED [2035-03-12T10:00:00.000Z, 2035-03-12T11:00:00.000Z)
+  PASS  3 (repeat after reset) POST /api/reservations B2 [11:00,12:00) as another User
+        expected: 201, status CONFIRMED (adjacent half-open intervals do not overlap)
+        actual:   201 {"id":"cmx8p3i8v005vy2zh2rmdjjxr","agentId":"cmx8p3i7z000036zhcdx89pr7","status":"CONFIRMED"}
+  PASS  4 (repeat after reset) read committed state of R1 in the test process
+        expected: 2 rows, both CONFIRMED: [10:00,11:00) and [11:00,12:00); stored B2 = returned id; 0 overlapping CONFIRMED pairs
+        actual:   CONFIRMED [2035-03-12T10:00:00.000Z, 2035-03-12T11:00:00.000Z); CONFIRMED [2035-03-12T11:00:00.000Z, 2035-03-12T12:00:00.000Z); B2=CONFIRMED [2035-03-12T11:00:00.000Z, 2035-03-12T12:00:00.000Z); overlapPairs=0
+  PASS  5 reset test data
+        expected: R1 has no rows; the case can be repeated with the same inputs
+        actual:   0 rows
+TC-C08-01 verdict: PASS
+
+TC-C08-02 — negative overlapping Create is rejected (BR-02)
+  PASS  1 reset and prepare R1 with B1 CONFIRMED [10:00,11:00)
+        expected: fixture committed
+        actual:   B1 id cmx8p3i94000436zhnwbj9bch
+  PASS  2 independently read initial stored state
+        expected: exactly 1 row: B1 CONFIRMED [10:00,11:00)
+        actual:   CONFIRMED [2035-03-12T10:00:00.000Z, 2035-03-12T11:00:00.000Z)
+  PASS  3 POST /api/reservations B2 [10:30,11:30) as another User
+        expected: 409 with code AGENT_UNAVAILABLE; no Reservation id returned
+        actual:   409 {"error":"Agent is not free in the requested time window","code":"AGENT_UNAVAILABLE"}
+  PASS  4 read committed state after the rejected request
+        expected: B1 unchanged CONFIRMED [10:00,11:00); R1 still has exactly 1 row (B2 not persisted); 0 overlapping CONFIRMED pairs
+        actual:   B1=CONFIRMED [2035-03-12T10:00:00.000Z, 2035-03-12T11:00:00.000Z); rows=1; overlapPairs=0
+  PASS  1 (repeat after reset) reset and prepare R1 with B1 CONFIRMED [10:00,11:00)
+        expected: fixture committed
+        actual:   B1 id cmx8p3i9f000536zhsr0n5z32
+  PASS  2 (repeat after reset) independently read initial stored state
+        expected: exactly 1 row: B1 CONFIRMED [10:00,11:00)
+        actual:   CONFIRMED [2035-03-12T10:00:00.000Z, 2035-03-12T11:00:00.000Z)
+  PASS  3 (repeat after reset) POST /api/reservations B2 [10:30,11:30) as another User
+        expected: 409 with code AGENT_UNAVAILABLE; no Reservation id returned
+        actual:   409 {"error":"Agent is not free in the requested time window","code":"AGENT_UNAVAILABLE"}
+  PASS  4 (repeat after reset) read committed state after the rejected request
+        expected: B1 unchanged CONFIRMED [10:00,11:00); R1 still has exactly 1 row (B2 not persisted); 0 overlapping CONFIRMED pairs
+        actual:   B1=CONFIRMED [2035-03-12T10:00:00.000Z, 2035-03-12T11:00:00.000Z); rows=1; overlapPairs=0
+  PASS  5 reset test data
+        expected: R1 has no rows; the outcome is reproducible
+        actual:   0 rows
+TC-C08-02 verdict: PASS
+
+Summary
+  TC-C08-01: PASS
+  TC-C08-02: PASS
+
+C08 baseline regression PASSED
+--> baseline regression TC-C08-01/02: PASS (exit 0, 0.6 s)
+
+=== CR-08 acceptance TC-CR08-01..06 — npm run test:cr08 ===
+
+> swi-proj@0.4.0 test:cr08
+> tsx scripts/cr08-acceptance-tests.ts
+
+C09 CR-08 acceptance test cases (TC-CR08-01 … 06)
+  commit       = f912f7f
+  API_URL      = http://localhost:3100
+  DATABASE_URL = file:./verify.db
+  started      = 2026-12-04T08:01:50.953Z
+
+TC-CR08-01 — AC-01 / AC-03: aligned interval and exactly 4 h are created
+  PASS  1 independently read rows of A1
+        expected: 0 rows
+        actual:   0 rows
+  PASS  2 POST [10:00,11:00) as alice
+        expected: 201, status CONFIRMED
+        actual:   201 {"id":"cmx8p3ipg0062y2zhq1emylj0","agentId":"cmx8p3ip7000049zhj6pam26z","status":"CONFIRMED"}
+  PASS  3 POST [12:00,16:00) (exactly 4 h) as bob
+        expected: 201, status CONFIRMED
+        actual:   201 {"id":"cmx8p3ipn0063y2zh8a0jbcg7","agentId":"cmx8p3ip7000049zhj6pam26z","status":"CONFIRMED"}
+  PASS  4 read committed rows of A1
+        expected: CONFIRMED [2035-03-20T10:00:00.000Z, 2035-03-20T11:00:00.000Z); CONFIRMED [2035-03-20T12:00:00.000Z, 2035-03-20T16:00:00.000Z)
+        actual:   CONFIRMED [2035-03-20T10:00:00.000Z, 2035-03-20T11:00:00.000Z); CONFIRMED [2035-03-20T12:00:00.000Z, 2035-03-20T16:00:00.000Z)
+TC-CR08-01 verdict: PASS
+
+TC-CR08-02 — AC-02: unaligned minute / second / millisecond is rejected, nothing stored
+  PASS  1 independently read rows of A2
+        expected: 0 rows
+        actual:   0 rows
+  PASS  2 POST [10:07,10:52)
+        expected: 400, code NOT_SLOT_ALIGNED, no id
+        actual:   400 {"error":"startTime and endTime must lie on the 15-minute grid (UTC, no seconds)","code":"NOT_SLOT_ALIGNED"}
+  PASS  3 POST [10:00:30,11:00)
+        expected: 400, code NOT_SLOT_ALIGNED, no id
+        actual:   400 {"error":"startTime and endTime must lie on the 15-minute grid (UTC, no seconds)","code":"NOT_SLOT_ALIGNED"}
+  PASS  4 POST [10:00:00.001,11:00)
+        expected: 400, code NOT_SLOT_ALIGNED, no id
+        actual:   400 {"error":"startTime and endTime must lie on the 15-minute grid (UTC, no seconds)","code":"NOT_SLOT_ALIGNED"}
+  PASS  5 read committed rows of A2
+        expected: 0 rows (nothing persisted)
+        actual:   0 rows
+TC-CR08-02 verdict: PASS
+
+TC-CR08-03 — AC-03: longer than 4 h is rejected, nothing stored
+  PASS  1 POST [12:00,16:15) (4 h 15 min)
+        expected: 400, code DURATION_EXCEEDED, no id
+        actual:   400 {"error":"A Reservation may last at most 4 hours","code":"DURATION_EXCEEDED"}
+  PASS  2 POST [2035-03-21T00:00Z, 2035-03-24T00:00Z) (72 h)
+        expected: 400, code DURATION_EXCEEDED, no id
+        actual:   400 {"error":"A Reservation may last at most 4 hours","code":"DURATION_EXCEEDED"}
+  PASS  3 read committed rows of A3
+        expected: 0 rows
+        actual:   0 rows
+TC-CR08-03 verdict: PASS
+
+TC-CR08-04 — AC-05: alignment is judged on the instant, offsets included
+  PASS  1 POST [19:45+05:45, 20:45+05:45)
+        expected: 201, status CONFIRMED
+        actual:   201 {"id":"cmx8p3iqn0064y2zhsp3c2u35","agentId":"cmx8p3iqg000349zhuq0u523t","status":"CONFIRMED"}
+  PASS  2 read the stored row
+        expected: CONFIRMED [2035-03-20T14:00:00.000Z, 2035-03-20T15:00:00.000Z)
+        actual:   CONFIRMED [2035-03-20T14:00:00.000Z, 2035-03-20T15:00:00.000Z)
+  PASS  3 POST [17:07+01:00, 18:00+01:00)
+        expected: 400, code NOT_SLOT_ALIGNED, no id
+        actual:   400 {"error":"startTime and endTime must lie on the 15-minute grid (UTC, no seconds)","code":"NOT_SLOT_ALIGNED"}
+  PASS  4 read committed rows of A4
+        expected: exactly 1 row (the +05:45 Reservation)
+        actual:   1 rows
+TC-CR08-04 verdict: PASS
+
+TC-CR08-05 — AC-06: Reservations stored before v0.3 stay approvable and cancellable
+  PASS  1 fixture: pre-v0.3 rows written directly, then read independently
+        expected: PENDING_APPROVAL [2035-03-20T10:07:00.000Z, 2035-03-20T10:52:00.000Z); CONFIRMED [2035-03-21T00:00:00.000Z, 2035-03-24T00:00:00.000Z)
+        actual:   PENDING_APPROVAL [2035-03-20T10:07:00.000Z, 2035-03-20T10:52:00.000Z); CONFIRMED [2035-03-21T00:00:00.000Z, 2035-03-24T00:00:00.000Z)
+  PASS  2 Admin PATCH decision APPROVE on the unaligned pending row
+        expected: 200, status CONFIRMED
+        actual:   200 {"id":"cmx8p3ir1000649zhmj2g89wq","status":"CONFIRMED"}
+  PASS  3 read the approved row
+        expected: CONFIRMED [2035-03-20T10:07:00.000Z, 2035-03-20T10:52:00.000Z) (interval unchanged)
+        actual:   CONFIRMED [2035-03-20T10:07:00.000Z, 2035-03-20T10:52:00.000Z)
+  PASS  4 owner PATCH cancel on the 72 h CONFIRMED row
+        expected: 200, status CANCELLED
+        actual:   200 {"id":"cmx8p3ir3000749zhn29ru8x5","status":"CANCELLED"}
+  PASS  5 read the cancelled row
+        expected: CANCELLED [2035-03-21T00:00:00.000Z, 2035-03-24T00:00:00.000Z)
+        actual:   CANCELLED [2035-03-21T00:00:00.000Z, 2035-03-24T00:00:00.000Z)
+TC-CR08-05 verdict: PASS
+
+TC-CR08-06 — AC-07: rule order BR-06 → BR-07 → BR-05
+  PASS  1 POST past and unaligned [2026-12-04T06:07:00.000Z, +30 min)
+        expected: 400, code START_IN_PAST (BR-06 first)
+        actual:   400 {"error":"Reservation must start after the current time","code":"START_IN_PAST"}
+  PASS  2 POST unaligned [10:07,11:00) on an inactive Agent
+        expected: 400, code NOT_SLOT_ALIGNED (not 404)
+        actual:   400 {"error":"startTime and endTime must lie on the 15-minute grid (UTC, no seconds)","code":"NOT_SLOT_ALIGNED"}
+  PASS  3 control: aligned [10:00,11:00) on the inactive Agent
+        expected: 404 (BR-05 still applies after BR-07)
+        actual:   404 {"error":"Agent not found or inactive"}
+  PASS  4 read committed rows of both Agents
+        expected: 0 rows
+        actual:   0 rows
+TC-CR08-06 verdict: PASS
+
+Summary
+  TC-CR08-01: PASS
+  TC-CR08-02: PASS
+  TC-CR08-03: PASS
+  TC-CR08-04: PASS
+  TC-CR08-05: PASS
+  TC-CR08-06: PASS
+  TC-CR08-07 (AC-04, BR-02 regression): run `npm run test:c08` in the same pipeline
+
+CR-08 acceptance PASSED
+--> CR-08 acceptance TC-CR08-01..06: PASS (exit 0, 0.7 s)
+
+=== v0.4 acceptance TC-V04-01..07 (UC4, UC5) — npm run test:v04 ===
+
+> swi-proj@0.4.0 test:v04
+> tsx scripts/v04-acceptance-tests.ts
+
+v0.4 acceptance test cases (TC-V04-01 … 07: UC4 Edit, UC5 Agent administration)
+  commit       = f912f7f
+  API_URL      = http://localhost:3100
+  DATABASE_URL = file:./verify.db
+  started      = 2026-12-04T08:01:51.662Z
+
+TC-V04-01 — REQ-14: owner moves a future CONFIRMED Reservation, same id stays CONFIRMED
+  PASS  1 POST [10:00,11:00) as owner
+        expected: 201, status CONFIRMED
+        actual:   201 {"id":"cmx8p3j6j0068y2zhbn6sfjap","agentId":"cmx8p3j6700005wzh1rz09m6l","status":"CONFIRMED"}
+  PASS  2 PATCH /api/reservations/{id} → [12:00,13:00), note
+        expected: 200, same id, status CONFIRMED
+        actual:   200 {"id":"cmx8p3j6j0068y2zhbn6sfjap","agentId":"cmx8p3j6700005wzh1rz09m6l","status":"CONFIRMED"}
+  PASS  3 read committed rows of E1
+        expected: exactly 1 row: CONFIRMED [2035-05-14T12:00:00.000Z, 2035-05-14T13:00:00.000Z), note "moved", same id
+        actual:   CONFIRMED [2035-05-14T12:00:00.000Z, 2035-05-14T13:00:00.000Z) note=moved id=same
+  PASS  4 PATCH → [12:30,13:30), overlapping only its own old interval
+        expected: 200 (the edited Reservation is excluded from BR-02)
+        actual:   200 {"id":"cmx8p3j6j0068y2zhbn6sfjap","agentId":"cmx8p3j6700005wzh1rz09m6l","status":"CONFIRMED"}
+  PASS  5 read the row
+        expected: CONFIRMED [2035-05-14T12:30:00.000Z, 2035-05-14T13:30:00.000Z), note cleared
+        actual:   CONFIRMED [2035-05-14T12:30:00.000Z, 2035-05-14T13:30:00.000Z) note=null
+TC-V04-01 verdict: PASS
+
+TC-V04-02 — REQ-14 / BR-02: edit into a CONFIRMED overlap is rejected; adjacent and other Agent pass
+  PASS  1 B1 alice [10:00,11:00), B2 bob [11:00,12:00)
+        expected: 201 + 201
+        actual:   201 + 201
+  PASS  2 PATCH B1 → [10:30,11:30) overlapping B2
+        expected: 409, code AGENT_UNAVAILABLE
+        actual:   409 {"error":"Agent is not free in the requested time window","code":"AGENT_UNAVAILABLE"}
+  PASS  3 read B1
+        expected: CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z) unchanged
+        actual:   CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z)
+  PASS  4 PATCH B1 → [12:00,13:00) adjacent to B2
+        expected: 200, CONFIRMED (half-open intervals)
+        actual:   200 {"id":"cmx8p3j9p006dy2zht7ew2f7x","agentId":"cmx8p3j9h00015wzhjugxhffd","status":"CONFIRMED"}
+  PASS  5 PATCH B1 → other Agent [10:30,11:30)
+        expected: 200, agentId = other Agent
+        actual:   200 {"id":"cmx8p3j9p006dy2zht7ew2f7x","agentId":"cmx8p3j9j00025wzh7jol73h3","status":"CONFIRMED"}
+  PASS  6 read both Agents
+        expected: E2: only B2; E2 other: B1 CONFIRMED [10:30,11:30)
+        actual:   E2: CONFIRMED [2035-05-14T11:00:00.000Z, 2035-05-14T12:00:00.000Z) | other: CONFIRMED [2035-05-14T10:30:00.000Z, 2035-05-14T11:30:00.000Z)
+TC-V04-02 verdict: PASS
+
+TC-V04-03 — REQ-15: rejected edits leave the Reservation unchanged
+  PASS  1 PATCH without Session
+        expected: 401
+        actual:   401 {"error":"Authentication required"}
+  PASS  2 PATCH by another User
+        expected: 403, code NOT_OWNER
+        actual:   403 {"error":"Only the owner may edit this Reservation","code":"NOT_OWNER"}
+  PASS  3 PATCH by the Admin (not the owner)
+        expected: 403, code NOT_OWNER
+        actual:   403 {"error":"Only the owner may edit this Reservation","code":"NOT_OWNER"}
+  PASS  4 PATCH → [14:07,15:00)
+        expected: 400, code NOT_SLOT_ALIGNED
+        actual:   400 {"error":"startTime and endTime must lie on the 15-minute grid (UTC, no seconds)","code":"NOT_SLOT_ALIGNED"}
+  PASS  5 PATCH → [14:00,19:00) (5 h)
+        expected: 400, code DURATION_EXCEEDED
+        actual:   400 {"error":"A Reservation may last at most 4 hours","code":"DURATION_EXCEEDED"}
+  PASS  6 PATCH → interval starting in the past
+        expected: 400, code START_IN_PAST
+        actual:   400 {"error":"Reservation must start after the current time","code":"START_IN_PAST"}
+  PASS  7 PATCH → inactive Agent
+        expected: 404
+        actual:   404 {"error":"Agent not found or inactive"}
+  PASS  8 PATCH → startTime without offset
+        expected: 400
+        actual:   400 {"error":"Invalid time range: use ISO 8601 instants with an offset or Z and startTime < endTime"}
+  PASS  9 read the Reservation
+        expected: CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z) unchanged
+        actual:   CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z)
+  PASS  10 PATCH a CONFIRMED Reservation that already started (fixture)
+        expected: 409, code AFTER_START
+        actual:   409 {"error":"Reservation cannot be edited at or after startTime","code":"AFTER_START"}
+  PASS  11 cancel it, then PATCH
+        expected: 409, code INVALID_STATE
+        actual:   409 {"error":"Reservation in state CANCELLED cannot be edited","code":"INVALID_STATE"}
+  PASS  12 read the Reservation
+        expected: CANCELLED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z)
+        actual:   CANCELLED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z)
+TC-V04-03 verdict: PASS
+
+TC-V04-04 — BR-08: no edit bypasses approval; a note-only edit needs no rule check
+  PASS  1 PATCH → approval-required Agent
+        expected: 409, code APPROVAL_REQUIRED
+        actual:   409 {"error":"The target Agent requires approval; cancel this Reservation and create a new request","code":"APPROVAL_REQUIRED"}
+  PASS  2 read the Reservation
+        expected: agent and interval unchanged
+        actual:   CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z) agent=same
+  PASS  3 note-only PATCH of an approved pre-v0.3 unaligned Reservation
+        expected: 200, CONFIRMED (no BR-07/BR-08 check)
+        actual:   200 {"id":"cmx8p3jh300085wzhng6e7zcu","agentId":"cmx8p3jgp00075wzh91oyzyki","status":"CONFIRMED"}
+  PASS  4 read it
+        expected: CONFIRMED [2035-05-14T14:07:00.000Z, 2035-05-14T14:52:00.000Z), note "new note"
+        actual:   CONFIRMED [2035-05-14T14:07:00.000Z, 2035-05-14T14:52:00.000Z) note=new note
+  PASS  5 reschedule the approved Reservation on its approval-required Agent
+        expected: 409, code APPROVAL_REQUIRED
+        actual:   409 {"error":"The target Agent requires approval; cancel this Reservation and create a new request","code":"APPROVAL_REQUIRED"}
+TC-V04-04 verdict: PASS
+
+TC-V04-05 — REQ-16: only an Admin may use Agent administration
+  PASS  1 GET /api/admin/agents without Session
+        expected: 401
+        actual:   401 {"error":"Authentication required"}
+  PASS  2 GET as a normal User
+        expected: 403
+        actual:   403 {"error":"Admin access required"}
+  PASS  3 POST as a normal User
+        expected: 403
+        actual:   403 {"error":"Admin access required"}
+  PASS  4 PATCH isActive=false as a normal User
+        expected: 403
+        actual:   403 {"error":"Admin access required"}
+  PASS  5 read Agent rows
+        expected: no new Agent; target still active
+        actual:   no row | v04 E5 target mx8p3j1q5zci: active=true approval=false capacity=1
+TC-V04-05 verdict: PASS
+
+TC-V04-06 — REQ-17: Admin creates and edits an Agent
+  PASS  1 POST /api/admin/agents
+        expected: 201, isActive true, requiresApproval false
+        actual:   201 {"id":"cmx8p3jj9006qy2zho2veh1pa","name":"v04 Batch Runner mx8p3j1q5zci","description":"nightly jobs","capacity":1,"isActive":true,"requiresApproval":false,"createdAt":"2026-12-04T08:01:52.293Z"}
+  PASS  2 read the Agent row
+        expected: v04 Batch Runner mx8p3j1q5zci: active=true approval=false capacity=1
+        actual:   v04 Batch Runner mx8p3j1q5zci: active=true approval=false capacity=1
+  PASS  3 GET /api/agents (public)
+        expected: contains the new Agent
+        actual:   200, contains=true
+  PASS  4 POST the same name again
+        expected: 409
+        actual:   409 {"error":"An Agent with this name already exists"}
+  PASS  5 POST a 1-character name
+        expected: 400
+        actual:   400 {"error":"name must contain between 2 and 100 characters"}
+  PASS  6 PATCH name, clear description
+        expected: 200
+        actual:   200 {"id":"cmx8p3jj9006qy2zho2veh1pa","name":"v04 Batch Runner mx8p3j1q5zci v2","description":null,"capacity":1,"isActive":true,"requiresApproval":false,"createdAt":"2026-12-04T08:01:52.293Z"}
+  PASS  7 read the Agent row
+        expected: v04 Batch Runner mx8p3j1q5zci v2, description null
+        actual:   v04 Batch Runner mx8p3j1q5zci v2: active=true approval=false capacity=1 description=null
+  PASS  8 PATCH an unknown Agent id
+        expected: 404
+        actual:   404 {"error":"Agent not found"}
+  PASS  9 PATCH isActive="no"
+        expected: 400
+        actual:   400 {"error":"isActive must be true or false"}
+TC-V04-06 verdict: PASS
+
+TC-V04-07 — REQ-18: deactivation stops new allocations, keeps history; approval flag applies to new requests
+  PASS  1 POST [10:00,11:00) on the new Agent
+        expected: 201, CONFIRMED
+        actual:   201 {"id":"cmx8p3jlk006vy2zhwwepm5rk","agentId":"cmx8p3jle006uy2zhrlfk19d3","status":"CONFIRMED"}
+  PASS  2 Admin PATCH isActive=false
+        expected: 200, isActive false
+        actual:   200 {"id":"cmx8p3jle006uy2zhrlfk19d3","name":"v04 Lifecycle mx8p3j1q5zci","description":null,"capacity":1,"isActive":false,"requiresApproval":false,"createdAt":"2026-12-04T08:01:52.370Z"}
+  PASS  3 GET /api/agents
+        expected: the Agent is not listed
+        actual:   listed=false
+  PASS  4 POST [12:00,13:00) on the inactive Agent
+        expected: 404
+        actual:   404 {"error":"Agent not found or inactive"}
+  PASS  5 GET availability [12:00,13:00)
+        expected: UNAVAILABLE
+        actual:   200 {"agentId":"cmx8p3jle006uy2zhrlfk19d3","availability":"UNAVAILABLE"}
+  PASS  6 read the earlier Reservation
+        expected: CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z) preserved
+        actual:   CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z)
+  PASS  7 Admin PATCH isActive=true, requiresApproval=true
+        expected: 200
+        actual:   200 {"id":"cmx8p3jle006uy2zhrlfk19d3","name":"v04 Lifecycle mx8p3j1q5zci","description":null,"capacity":1,"isActive":true,"requiresApproval":true,"createdAt":"2026-12-04T08:01:52.370Z"}
+  PASS  8 POST [12:00,13:00) again
+        expected: 201, PENDING_APPROVAL
+        actual:   201 {"id":"cmx8p3jmi006wy2zhe3lxr09u","agentId":"cmx8p3jle006uy2zhrlfk19d3","status":"PENDING_APPROVAL"}
+  PASS  9 read committed rows of the Agent
+        expected: CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z); PENDING_APPROVAL [2035-05-14T12:00:00.000Z, 2035-05-14T13:00:00.000Z)
+        actual:   CONFIRMED [2035-05-14T10:00:00.000Z, 2035-05-14T11:00:00.000Z); PENDING_APPROVAL [2035-05-14T12:00:00.000Z, 2035-05-14T13:00:00.000Z)
+TC-V04-07 verdict: PASS
+
+Summary
+  TC-V04-01: PASS
+  TC-V04-02: PASS
+  TC-V04-03: PASS
+  TC-V04-04: PASS
+  TC-V04-05: PASS
+  TC-V04-06: PASS
+  TC-V04-07: PASS
+
+v0.4 acceptance PASSED
+--> v0.4 acceptance TC-V04-01..07 (UC4, UC5): PASS (exit 0, 1.1 s)
+
+=== stop production server — kill ===
+--> stop production server: PASS (exit 0, 0 s)
+
+=== operational trials C10 (own server and c10.db) — npm run trial:c10 ===
+
+> swi-proj@0.4.0 trial:c10
+> tsx scripts/c10-operations-trials.ts
+
+
+> swi-proj@0.4.0 db:deploy
+> prisma migrate deploy
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": SQLite database "c10.db" at "file:<repo>/c10.db"
+
+SQLite database c10.db created at file:<repo>/c10.db
+
+3 migrations found in prisma/migrations
+
+Applying migration `20260915071546_init`
+Applying migration `20261003121659_c02_approval_workflow`
+Applying migration `20261003131709_c02_authentication`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260915071546_init/
+    └─ migration.sql
+  └─ 20261003121659_c02_approval_workflow/
+    └─ migration.sql
+  └─ 20261003131709_c02_authentication/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+
+> swi-proj@0.4.0 db:seed
+> prisma db seed
+
+Loaded Prisma config from prisma.config.ts.
+
+Running seed command `tsx prisma/seed.ts` ...
+
+🌱  The seed command has been executed.
+[2026-12-04T08:01:55.258Z] harness | server | Server ready at http://localhost:3200 (pid 2504297)
+[2026-12-04T08:01:55.837Z] S1 | POST /api/reservations [10:00,11:00) | 201 {"id":"cmx8p3m9j0005btzh3o4thbji","agentId":"cmx8p3m8w000076zhsg6bb9dr","status":"PENDING_APPROVAL"}
+[2026-12-04T08:01:55.847Z] S2 | precondition: POST /api/reservations B2 [10:30,11:30) while B1 is pending | 201 {"id":"cmx8p3m9v0006btzhyvjf6fmw","agentId":"cmx8p3m8w000076zhsg6bb9dr","status":"PENDING_APPROVAL"}
+[2026-12-04T08:01:55.860Z] S1 | PATCH decision APPROVE | 200 {"id":"cmx8p3m9j0005btzh3o4thbji","status":"CONFIRMED"}
+[2026-12-04T08:01:56.171Z] S2 | PATCH decision APPROVE B2 (overlaps confirmed B1) | 409 {"error":"Agent is no longer available; approval rejected","code":"AGENT_UNAVAILABLE"}
+[2026-12-04T08:01:56.177Z] S2 | POST /api/reservations [10:30,11:30) (overlaps confirmed B1) | 409 {"error":"Agent is not free in the requested time window","code":"AGENT_UNAVAILABLE"}
+[2026-12-04T08:01:56.480Z] S3 | PRAGMA journal_mode (harness connection) | delete
+[2026-12-04T08:01:56.481Z] S3a | fault injected: BEGIN EXCLUSIVE held by a separate connection | lock held
+[2026-12-04T08:02:01.510Z] S3a | POST /api/reservations [13:00,14:00) during outage | 500 {"error":"Internal server error"} after 5029 ms
+[2026-12-04T08:02:06.534Z] S3a | GET /api/reservations during outage | 500 after 5024 ms
+[2026-12-04T08:02:06.534Z] S3a | fault removed: ROLLBACK | lock released
+[2026-12-04T08:02:06.836Z] S3b | fault injected: BEGIN IMMEDIATE held by a separate connection | lock held
+[2026-12-04T08:02:11.858Z] S3b | POST /api/reservations [13:00,14:00) during outage | 500 {"error":"Internal server error"} after 5022 ms
+[2026-12-04T08:02:16.885Z] S3b | GET /api/reservations during outage | 500 after 5027 ms
+[2026-12-04T08:02:16.885Z] S3b | fault removed: ROLLBACK | lock released
+[2026-12-04T08:02:17.205Z] S3 | single deliberate retry POST [13:00,14:00) after recovery | 201 {"id":"cmx8p42qz0007btzhu3r8q5jq","agentId":"cmx8p3m8w000076zhsg6bb9dr","status":"PENDING_APPROVAL"}
+[2026-12-04T08:02:17.215Z] S3 | GET /api/reservations after recovery | 200
+[2026-12-04T08:02:17.517Z] S4 | send SIGTERM to server 1 | pid 2504297
+[2026-12-04T08:02:17.547Z] S4 | server 1 exited | code=143 signal=null
+[2026-12-04T08:02:18.532Z] harness | server | Server ready at http://localhost:3200 (pid 2504500)
+[2026-12-04T08:02:18.858Z] S4 | GET /api/reservations after restart | 200; B1 CONFIRMED
+[2026-12-04T08:02:18.890Z] S4 | POST /api/reservations [15:00,16:00) after restart | 201 {"id":"cmx8p441w0000hgzhka88gx5h","agentId":"cmx8p3m8w000076zhsg6bb9dr","status":"PENDING_APPROVAL"}
+
+C10 summary
+  PASS  S1 Úspěšné vytvoření a potvrzení
+  PASS  S2 Zamítnutá kolize
+  PASS  S3 Technická porucha DB a obnova
+  PASS  S4 Restart aplikace
+  OK — porucha: log obsahuje čas události (ISO 8601)
+  OK — porucha: log obsahuje operaci / route
+  OK — porucha: log obsahuje typ problému (zámek / timeout DB)
+  OK — porucha: log obsahuje pozorovaný výsledek (outcome)
+  OK — S3a: událost technical_failure pro každý selhaný požadavek (2×: POST /api/reservations, GET /api/reservations)
+  OK — S3b: událost technical_failure pro každý selhaný požadavek (2×: POST /api/reservations, GET /api/reservations)
+  OK — logy neobsahují e-maily, poznámky, hesla, session tokeny ani jejich hash (0 nálezů)
+  OK — start: událost app_start s časem
+  OK — stop: událost app_stop s časem
+  OK — úspěch (S1): aplikace nic nevypsala (ano)
+  OK — zamítnutí (S2): aplikace nic nevypsala (ano)
+  Log contract: PASS
+  Report: release/c10/latest/report.md
+[2026-12-04T08:02:19.286Z] harness | final stop | code=143 signal=null
+--> operational trials C10 (own server and c10.db): PASS (exit 0, 26.8 s)
+
+=== release candidate manifest — npm run release:manifest ===
+
+> swi-proj@0.4.0 release:manifest
+> tsx scripts/release-manifest.ts
+
+Release manifest written to release/manifest.json
+  swi-proj@0.4.0 commit f912f7f04dfc1f867143e2a5c5e6d15688b50eea
+  tags: v0.4.0
+  lock sha256 b47034bc507ed1d3536e690ce7a953a711ec235fd537558f56c914ebbf8adc8b
+  schema sha256 46694d5badb94a4de55d7593261b96e0c93b822ae5b5aef52505d0628e321adc, latest migration 20261003131709_c02_authentication
+  build BsK0CWic4UfZ9gz1AlrXr, digest 88211f8dfa4d91e3a2a850c02089a2ca9efb4a096c939514205d7ab3bc8e17ba (790 files)
+  verify: PASS
+
+Summary
+  PASS    lint (npm run lint, exit 0, 2.7 s)
+  PASS    typecheck (npm run typecheck, exit 0, 1.5 s)
+  PASS    unit tests (C05 + BR-07 + v0.4) (npm run test:c05, exit 0, 0.2 s)
+  PASS    architecture rules (C03/C05/C10/v0.4) (npm run test:architecture, exit 0, 0.2 s)
+  PASS    reset isolated database (rm file:./verify.db, exit 0, 0 s)
+  PASS    apply migrations (npm run db:deploy, exit 0, 0.8 s)
+  PASS    seed (npm run db:seed, exit 0, 1 s)
+  PASS    production build (npm run build, exit 0, 4 s)
+  PASS    start production server (next start -p 3100, exit 0, 0.6 s)
+  PASS    API persistence spike (C01) (npm run test:api-persistence, exit 0, 0.5 s)
+  PASS    behaviour verification (C02) (npm run test:c02, exit 0, 4.8 s)
+  PASS    baseline regression TC-C08-01/02 (npm run test:c08, exit 0, 0.6 s)
+  PASS    CR-08 acceptance TC-CR08-01..06 (npm run test:cr08, exit 0, 0.7 s)
+  PASS    v0.4 acceptance TC-V04-01..07 (UC4, UC5) (npm run test:v04, exit 0, 1.1 s)
+  PASS    stop production server (kill, exit 0, 0 s)
+  PASS    operational trials C10 (own server and c10.db) (npm run trial:c10, exit 0, 26.8 s)
+
+verify PASS

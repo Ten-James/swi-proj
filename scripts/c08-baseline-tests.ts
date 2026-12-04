@@ -4,7 +4,7 @@
  * Test basis: Specification v0.2.1 — BR-01 (half-open [start, end)), BR-02 (no two
  * overlapping CONFIRMED Reservations of one Agent), OP-01 / REQ-01..REQ-03.
  * Expected values below were written from that specification before the first run
- * (docs/evidence-and-evolution.md, section C08). The oracle reads committed state
+ * (docs/evidence/c08-rizena-zmena.md). The oracle reads committed state
  * through scripts/lib/db-oracle.ts, never through the application response alone.
  *
  * Requires a running application (`npm run build && npm start`) on API_URL and the

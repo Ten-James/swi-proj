@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
 import {
   assertCanConfirm,
+  assertEditNeedsNoApproval,
   assertNoConfirmedOverlap,
   assertSlotGranularity,
   assertStartsInFuture,
@@ -11,12 +12,20 @@ import {
   overlapBounds,
   planCancel,
   planDecision,
+  planEdit,
   type PolicyActor,
   type TimeInterval,
 } from "@/lib/reservation-policy";
 
 export interface CreateReservationInput {
   userId: string;
+  agentId: string;
+  startTime: Date;
+  endTime: Date;
+  note?: string;
+}
+
+export interface EditReservationInput {
   agentId: string;
   startTime: Date;
   endTime: Date;
@@ -229,5 +238,48 @@ export async function decideReservation(
       data: { status: "CONFIRMED" },
     });
     return { reservation: confirmed, expired: false };
+  });
+}
+
+/**
+ * UC4 / OP-06 (v0.4): edits a future CONFIRMED Reservation in place. A new Agent or interval
+ * is validated like Create (BR-06, BR-07, BR-05, BR-02 without the Reservation itself) plus
+ * BR-08; on any failure the transaction rolls back and the stored Reservation is unchanged.
+ * BR-04 is not re-evaluated: the edited Reservation stays the same single active Reservation.
+ */
+export async function editReservation(
+  reservationId: string,
+  input: EditReservationInput,
+  actor: PolicyActor,
+  now = new Date(),
+) {
+  return prisma.$transaction(async (tx) => {
+    const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
+    if (!reservation) throw new ApiError(404, "Reservation not found");
+
+    const plan = planEdit(reservation, input, actor, now);
+    if (plan === "REVALIDATE") {
+      assertStartsInFuture(input, now);
+      assertSlotGranularity(input);
+
+      const agent = await tx.agent.findUnique({ where: { id: input.agentId } });
+      if (!agent || !agent.isActive) {
+        throw new ApiError(404, "Agent not found or inactive");
+      }
+      assertEditNeedsNoApproval(agent.requiresApproval);
+
+      const overlapping = await findConfirmedOverlap(tx, input.agentId, input, reservationId);
+      assertNoConfirmedOverlap(overlapping !== null);
+    }
+
+    return tx.reservation.update({
+      where: { id: reservationId },
+      data: {
+        agentId: input.agentId,
+        startTime: input.startTime,
+        endTime: input.endTime,
+        note: input.note ?? null,
+      },
+    });
   });
 }

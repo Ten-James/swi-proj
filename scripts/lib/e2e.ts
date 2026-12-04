@@ -3,8 +3,9 @@
  *
  * The test process talks to the running application only through its public HTTP
  * API. Fixtures (Agents, pre-existing Reservations) are written directly with Prisma,
- * the same way `scripts/c02-verification.ts` does, because the application has no
- * Agent administration API. `scripts/c02-verification.ts` itself is left untouched.
+ * the same way `scripts/c02-verification.ts` does: they must exist before the step under
+ * test, and pre-v0.3 or already started Reservations cannot be created through the API.
+ * Agents created through the v0.4 Agent administration API are adopted for cleanup.
  */
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
@@ -108,6 +109,7 @@ export function fixtureScope(prefix: string) {
     startTime: string;
     endTime: string;
     status: "CONFIRMED" | "PENDING_APPROVAL";
+    note?: string;
   }) {
     return prisma.reservation.create({
       data: {
@@ -116,7 +118,7 @@ export function fixtureScope(prefix: string) {
         startTime: new Date(input.startTime),
         endTime: new Date(input.endTime),
         status: input.status,
-        note: `${prefix} fixture ${runId}`,
+        note: input.note ?? `${prefix} fixture ${runId}`,
       },
     });
   }
@@ -149,6 +151,24 @@ export function fixtureScope(prefix: string) {
     return api(`/api/reservations/${id}/cancel`, { method: "PATCH" }, cookie);
   }
 
+  /** UC4 / OP-06: PATCH /api/reservations/{id} with the full target (Agent, interval, note). */
+  function edit(
+    id: string,
+    cookie: string | undefined,
+    input: { agentId: string; startTime: string; endTime: string; note?: string },
+  ) {
+    return api(
+      `/api/reservations/${id}`,
+      { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) },
+      cookie,
+    );
+  }
+
+  /** Registers an Agent created through the API so that cleanup removes it. */
+  function adoptAgent(id: string) {
+    agentIds.push(id);
+  }
+
   /** Removes every Reservation of the fixture Agents (the "reset" step of a test case). */
   async function resetReservations() {
     await prisma.reservation.deleteMany({ where: { agentId: { in: agentIds } } });
@@ -173,6 +193,8 @@ export function fixtureScope(prefix: string) {
     createReservation,
     decide,
     cancel,
+    edit,
+    adoptAgent,
     resetReservations,
     cleanup,
   };

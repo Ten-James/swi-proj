@@ -1,10 +1,10 @@
 /**
  * C09 acceptance test cases TC-CR08-01 … 06 for CR-08 (BR-07 / REQ-13, Specification v0.3).
  *
- * Test basis: docs/intent-and-change.md (C08 / CR-08, AC-01 … AC-07) and
- * docs/specification.md (BR-07). Expected values come from that accepted contract and
+ * Test basis: docs/evidence/c08-rizena-zmena.md (CR-08, AC-01 … AC-07) and
+ * docs/specifikace/specifikace.md (BR-07). Expected values come from that accepted contract and
  * were written before the implementation; this script was first executed against the
- * unchanged code and failed there (docs/evidence-and-evolution.md, section C09).
+ * unchanged code and failed there (docs/evidence/c09-integrace-a-release.md).
  * TC-CR08-07 (AC-04, BR-02 regression) is `npm run test:c08`, run in the same pipeline.
  *
  * Integration boundary: HTTP → Next.js Route Handler → Reservation Service → SQLite.

@@ -44,3 +44,36 @@ export function parseInterval(
   const end = parseInstant(endTime);
   return start && end && start < end ? { startTime: start, endTime: end } : null;
 }
+
+/** Returns the field when it is a boolean; any other type is treated as missing. */
+export function optionalBoolean(body: JsonObject, key: string): boolean | undefined {
+  const value = body[key];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+/** Reservation note limit (v0.2.1). */
+export const MAX_NOTE_LENGTH = 500;
+
+export type ReservationFields =
+  | { ok: true; agentId: string; startTime: Date; endTime: Date; note?: string }
+  | { ok: false; error: string };
+
+/**
+ * Transport validation shared by Create (OP-01) and Edit (OP-06): required Agent and
+ * BR-01 interval, optional note of at most MAX_NOTE_LENGTH characters. An empty note is no note.
+ */
+export function readReservationFields(body: JsonObject): ReservationFields {
+  const agentId = optionalString(body, "agentId");
+  const startTime = optionalString(body, "startTime");
+  const endTime = optionalString(body, "endTime");
+  const note = optionalString(body, "note") || undefined;
+  if (!agentId || !startTime || !endTime) {
+    return { ok: false, error: "agentId, startTime and endTime are required" };
+  }
+  const interval = parseInterval(startTime, endTime);
+  if (!interval) return { ok: false, error: INVALID_RANGE };
+  if (note !== undefined && note.length > MAX_NOTE_LENGTH) {
+    return { ok: false, error: `note must have at most ${MAX_NOTE_LENGTH} characters` };
+  }
+  return { ok: true, agentId, ...interval, note };
+}
