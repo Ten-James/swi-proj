@@ -1,6 +1,6 @@
 # C12 — Záznam provedené validace
 
-> **Cvičení:** C12 · **Platí pro:** verze 0.4.0, commit `c47c496` (kód shodný s tagem `v0.4.0`; pozdější commity mění jen dokumentaci) · **Stav:** provedeno 2026-12-04, rozhodnutí navrženo (§ 6)
+> **Cvičení:** C12 · **Platí pro:** verze 0.4.0, commit `c47c496` (kód shodný s tagem `v0.4.0`; pozdější commity mění jen dokumentaci) · **Stav:** provedeno 2026-12-04, rozhodnuto (§ 6)
 
 Záznam skutečně provedeného validačního sezení. Plány jsou v [C11](c11-validacni-plany.md).
 Zapisuje se jen to, co se stalo. Pozorování účastníka jsou zapsaná podle sdělení
@@ -61,17 +61,17 @@ uživatele, což je typický výsledek validace.
 
 ## 6. Rozhodnutí
 
-**Navržené rozhodnutí: CHANGE pro F1 a F2, NO CHANGE pro F3, znovu ověřit hlavní cíl.**
+**Rozhodnutí týmu (2026-12-04): F1 a F2 DEFER, vedené jako known issue verze 0.4.0; F3 NO CHANGE; hlavní cíl ověřit znovu.**
 
 | Nález | Rozhodnutí | Odůvodnění | Akce |
 |---|---|---|---|
-| F1 | **CHANGE** (navrženo, neimplementováno) | týká se přímo použitelnosti, vyřešit lze v UI bez změny pravidel | přidat požadavek na použitelnost od šířky 360 px; přehled na mobilu zobrazit jako seznam místo Gantt |
-| F2 | **CHANGE** (navrženo, neimplementováno) | čitelnost stavů je podmínkou správného rozpoznání `CONFIRMED` / `PENDING_APPROVAL` | upravit barvy tmavého režimu na kontrast podle WCAG AA (4,5 : 1 pro text) |
+| F1 | **DEFER, known issue** | týká se použitelnosti, ale ne správnosti pravidel ani cílové funkce na desktopu. Mobil nebyl součástí specifikovaného rozsahu. Tým před odevzdáním do UI nezasahuje | možná pozdější změna: požadavek na použitelnost od šířky 360 px, přehled na mobilu jako seznam místo Gantt |
+| F2 | **DEFER, known issue** | stavy jsou kromě barvy rozlišené i textem (`CONFIRMED`, `PENDING_APPROVAL`), takže informace se neztrácí. Jde o pohodlí čtení | možná pozdější změna: barvy tmavého režimu na kontrast podle WCAG AA (4,5 : 1 pro text) |
 | F3 | **NO CHANGE** | estetika není součástí cíle ani kritériem. Jeden výrok bez dopadu na úlohu změnu neopravňuje | — |
 | hlavní cíl (A1/A2) | **NEOVĚŘENO** | sezení na úlohy nedošlo | zopakovat metodu A s účastníkem, který aplikaci nezná |
 
-Stav k 2026-12-04: změny F1 a F2 nejsou provedené. Verze 0.4.0 se odevzdává s těmito
-nálezy jako známým omezením.
+Verze 0.4.0 se odevzdává s F1 a F2 jako known issues. Obejít je lze desktopovým
+prohlížečem, případně světlým režimem systému.
 
 ## 7. Omezení
 
