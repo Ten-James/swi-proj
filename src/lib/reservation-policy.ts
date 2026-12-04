@@ -21,8 +21,23 @@ export interface CancellableReservation {
   startTime: Date;
 }
 
+export interface EditableReservation {
+  userId: string;
+  agentId: string;
+  status: ReservationStatus;
+  startTime: Date;
+  endTime: Date;
+}
+
+export interface ReservationTarget {
+  agentId: string;
+  startTime: Date;
+  endTime: Date;
+}
+
 export type CancelPlan = "CANCEL" | "ALREADY_CANCELLED" | "EXPIRE";
 export type DecisionPlan = "EXPIRE" | "REJECT" | "CONFIRM_CHECKS";
+export type EditPlan = "NOTE_ONLY" | "REVALIDATE";
 
 /** Domain reasons for a refused lifecycle step; adapters map them to transport codes. */
 export type ReservationRuleCode =
@@ -34,7 +49,8 @@ export type ReservationRuleCode =
   | "NOT_SLOT_ALIGNED"
   | "DURATION_EXCEEDED"
   | "AGENT_INACTIVE"
-  | "AGENT_UNAVAILABLE";
+  | "AGENT_UNAVAILABLE"
+  | "APPROVAL_REQUIRED";
 
 export class ReservationRuleViolation extends Error {
   code: ReservationRuleCode;
@@ -179,6 +195,50 @@ export function assertNoConfirmedOverlap(
 ): void {
   if (hasConfirmedOverlap) {
     throw new ReservationRuleViolation("AGENT_UNAVAILABLE", message);
+  }
+}
+
+/**
+ * UC4 / REQ-14 (v0.4): first phase of Edit. Only the owner may edit a future CONFIRMED
+ * Reservation. A change of the note alone keeps Agent and interval and needs no rule check;
+ * a new Agent or interval is `REVALIDATE`: the caller applies BR-06, BR-07, BR-05, BR-08
+ * and BR-02 to the target exactly as Create would, excluding the edited Reservation itself.
+ */
+export function planEdit(
+  reservation: EditableReservation,
+  target: ReservationTarget,
+  actor: PolicyActor,
+  now: Date,
+): EditPlan {
+  if (actor.id !== reservation.userId) {
+    throw new ReservationRuleViolation("NOT_OWNER", "Only the owner may edit this Reservation");
+  }
+  if (reservation.status !== "CONFIRMED") {
+    throw new ReservationRuleViolation(
+      "INVALID_STATE",
+      `Reservation in state ${reservation.status} cannot be edited`,
+    );
+  }
+  if (now >= reservation.startTime) {
+    throw new ReservationRuleViolation("AFTER_START", "Reservation cannot be edited at or after startTime");
+  }
+  const unchanged =
+    target.agentId === reservation.agentId &&
+    target.startTime.getTime() === reservation.startTime.getTime() &&
+    target.endTime.getTime() === reservation.endTime.getTime();
+  return unchanged ? "NOTE_ONLY" : "REVALIDATE";
+}
+
+/**
+ * BR-08 (v0.4): an edit that changes Agent or interval must not bypass approval. When the
+ * target Agent requires approval the User cancels and creates a new request instead.
+ */
+export function assertEditNeedsNoApproval(targetRequiresApproval: boolean): void {
+  if (targetRequiresApproval) {
+    throw new ReservationRuleViolation(
+      "APPROVAL_REQUIRED",
+      "The target Agent requires approval; cancel this Reservation and create a new request",
+    );
   }
 }
 

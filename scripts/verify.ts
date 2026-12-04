@@ -116,8 +116,8 @@ async function stopServer(): Promise<number> {
 const pipeline: Array<[string, string, () => Promise<number>]> = [
   ["lint", "npm run lint", npm("lint")],
   ["typecheck", "npm run typecheck", npm("typecheck")],
-  ["unit tests (C05 + BR-07)", "npm run test:c05", npm("test:c05")],
-  ["architecture rule (C03/C05)", "npm run test:architecture", npm("test:architecture")],
+  ["unit tests (C05 + BR-07 + v0.4)", "npm run test:c05", npm("test:c05")],
+  ["architecture rules (C03/C05/C10/v0.4)", "npm run test:architecture", npm("test:architecture")],
   ["reset isolated database", `rm ${databaseUrl}`, resetDatabase],
   ["apply migrations", "npm run db:deploy", npm("db:deploy")],
   ["seed", "npm run db:seed", npm("db:seed")],
@@ -127,6 +127,7 @@ const pipeline: Array<[string, string, () => Promise<number>]> = [
   ["behaviour verification (C02)", "npm run test:c02", npm("test:c02")],
   ["baseline regression TC-C08-01/02", "npm run test:c08", npm("test:c08")],
   ["CR-08 acceptance TC-CR08-01..06", "npm run test:cr08", npm("test:cr08")],
+  ["v0.4 acceptance TC-V04-01..07 (UC4, UC5)", "npm run test:v04", npm("test:v04")],
   ["stop production server", "kill", stopServer],
   ["operational trials C10 (own server and c10.db)", "npm run trial:c10", npm("trial:c10")],
 ];

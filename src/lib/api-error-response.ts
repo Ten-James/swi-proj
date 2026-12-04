@@ -14,6 +14,7 @@ const ruleViolationStatus: Record<ReservationRuleCode, number> = {
   DURATION_EXCEEDED: 400,
   AGENT_INACTIVE: 409,
   AGENT_UNAVAILABLE: 409,
+  APPROVAL_REQUIRED: 409,
 };
 
 /**

@@ -28,6 +28,30 @@ interface Reservation {
   agent: { id: string; name: string; requiresApproval: boolean };
 }
 
+/** ISO instant → value of a `datetime-local` input in the browser's time zone. */
+function toLocalInput(iso: string) {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function localInputsAsIso(start: string, end: string) {
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    throw new Error("Zadejte platný začátek a konec rezervace");
+  }
+  return { startTime: startDate.toISOString(), endTime: endDate.toISOString() };
+}
+
+interface EditDraft {
+  id: string;
+  agentId: string;
+  startTime: string;
+  endTime: string;
+  note: string;
+}
+
 async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
   const response = await fetch(input, init);
   const data = await response.json();
@@ -50,6 +74,7 @@ export default function ReservationApp({ user }: { user: SessionUser | null }) {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeAction, setActiveAction] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
 
   const reloadReservations = useCallback(async () => {
     const [globalData, mineData] = await Promise.all([
@@ -123,12 +148,7 @@ export default function ReservationApp({ user }: { user: SessionUser | null }) {
   }
 
   function intervalAsIso() {
-    const start = new Date(startTime);
-    const end = new Date(endTime);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      throw new Error("Zadejte platný začátek a konec rezervace");
-    }
-    return { startTime: start.toISOString(), endTime: end.toISOString() };
+    return localInputsAsIso(startTime, endTime);
   }
 
   async function checkAvailability() {
@@ -179,6 +199,42 @@ export default function ReservationApp({ user }: { user: SessionUser | null }) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Rezervaci se nepodařilo zrušit");
       await reloadReservations();
+    } finally {
+      setActiveAction(null);
+    }
+  }
+
+  function startEdit(reservation: Reservation) {
+    resetFeedback();
+    setEditDraft({
+      id: reservation.id,
+      agentId: reservation.agent.id,
+      startTime: toLocalInput(reservation.startTime),
+      endTime: toLocalInput(reservation.endTime),
+      note: reservation.note ?? "",
+    });
+  }
+
+  async function saveEdit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!editDraft) return;
+    resetFeedback();
+    setActiveAction(editDraft.id);
+    try {
+      await requestJson<{ status: ReservationStatus }>(`/api/reservations/${editDraft.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          agentId: editDraft.agentId,
+          ...localInputsAsIso(editDraft.startTime, editDraft.endTime),
+          note: editDraft.note || undefined,
+        }),
+      });
+      setResult("Rezervace byla upravena a zůstává potvrzená.");
+      setEditDraft(null);
+      await reloadReservations();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Rezervaci se nepodařilo upravit");
     } finally {
       setActiveAction(null);
     }
@@ -347,20 +403,49 @@ export default function ReservationApp({ user }: { user: SessionUser | null }) {
                   <p className="px-6 py-10 text-center text-sm text-ink-muted">Nemáte žádné rezervace.</p>
                 ) : (
                   <ul className="divide-y divide-line">
-                    {myReservations.map((reservation) => (
-                      <li key={reservation.id} className="flex items-center justify-between gap-4 px-6 py-4">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-medium text-ink">{reservation.agent.name}</h3>
-                            <StatusBadge status={reservation.status} />
+                    {myReservations.map((reservation) =>
+                      editDraft?.id === reservation.id ? (
+                        <li key={reservation.id} className="px-6 py-4">
+                          <form onSubmit={saveEdit} className="grid gap-3">
+                            <h3 className="font-medium text-ink">Upravit rezervaci</h3>
+                            <label className="field-label">
+                              Agent
+                              <select required value={editDraft.agentId} onChange={(event) => setEditDraft({ ...editDraft, agentId: event.target.value })} className="field">
+                                {!agents.some((agent) => agent.id === editDraft.agentId) && <option value={editDraft.agentId}>{reservation.agent.name} (neaktivní)</option>}
+                                {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                              </select>
+                            </label>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <label className="field-label">Začátek<input required type="datetime-local" min={SLOT_GRID_BASE} step={SLOT_MINUTES * 60} value={editDraft.startTime} onChange={(event) => setEditDraft({ ...editDraft, startTime: event.target.value })} className="field" /></label>
+                              <label className="field-label">Konec<input required type="datetime-local" min={SLOT_GRID_BASE} step={SLOT_MINUTES * 60} value={editDraft.endTime} onChange={(event) => setEditDraft({ ...editDraft, endTime: event.target.value })} className="field" /></label>
+                            </div>
+                            <label className="field-label">Poznámka (volitelné)<textarea value={editDraft.note} onChange={(event) => setEditDraft({ ...editDraft, note: event.target.value })} rows={2} className="field resize-none" /></label>
+                            <div className="flex flex-wrap gap-2">
+                              <button type="submit" disabled={activeAction !== null} className="button-primary h-9 px-3">Uložit změny</button>
+                              <button type="button" onClick={() => setEditDraft(null)} disabled={activeAction !== null} className="button-secondary h-9 px-3">Zpět</button>
+                            </div>
+                          </form>
+                        </li>
+                      ) : (
+                        <li key={reservation.id} className="flex items-center justify-between gap-4 px-6 py-4">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-medium text-ink">{reservation.agent.name}</h3>
+                              <StatusBadge status={reservation.status} />
+                            </div>
+                            <p className="mt-1 text-sm tabular-nums text-ink-muted">{formatRange(reservation.startTime, reservation.endTime)}</p>
                           </div>
-                          <p className="mt-1 text-sm tabular-nums text-ink-muted">{formatRange(reservation.startTime, reservation.endTime)}</p>
-                        </div>
-                        {(reservation.status === "CONFIRMED" || reservation.status === "PENDING_APPROVAL") && (
-                          <button type="button" onClick={() => cancelReservation(reservation.id)} disabled={activeAction !== null} className="button-secondary h-9 px-3">Zrušit</button>
-                        )}
-                      </li>
-                    ))}
+                          <div className="flex shrink-0 gap-2">
+                            {reservation.status === "CONFIRMED" && (
+                              <button type="button" onClick={() => startEdit(reservation)} disabled={activeAction !== null} className="button-secondary h-9 px-3">Upravit</button>
+                            )}
+                            {(reservation.status === "CONFIRMED" || reservation.status === "PENDING_APPROVAL") && (
+                              <button type="button" onClick={() => cancelReservation(reservation.id)} disabled={activeAction !== null} className="button-secondary h-9 px-3">Zrušit</button>
+                            )}
+                          </div>
+                        </li>
+                      ),
+                    )}
                   </ul>
                 )}
               </div>

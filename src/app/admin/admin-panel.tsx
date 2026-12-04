@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader, { type SessionUser } from "@/components/app-header";
 import StatusBadge, { type ReservationStatus } from "@/components/status-badge";
 import { formatRange } from "@/lib/format";
+import AgentAdmin from "./agent-admin";
 
 interface AdminReservation {
   id: string;
@@ -99,7 +100,7 @@ export default function AdminPanel({ user }: { user: SessionUser }) {
         <section className="flex flex-wrap items-end justify-between gap-6 pt-14 pb-8">
           <div>
             <h1 className="text-4xl font-semibold tracking-tight text-ink md:text-5xl">Administrace rezervací</h1>
-            <p className="mt-3 text-base text-ink-muted">Schvalování žádostí a přehled všech rezervací.</p>
+            <p className="mt-3 text-base text-ink-muted">Schvalování žádostí, přehled všech rezervací a správa agentů.</p>
           </div>
           <div className="flex rounded-xl border border-line bg-surface-2 p-1">
             {tab("PENDING", "Čekající", pendingCount)}
@@ -152,6 +153,8 @@ export default function AdminPanel({ user }: { user: SessionUser }) {
             ))}
           </div>
         )}
+
+        <AgentAdmin />
       </main>
     </>
   );

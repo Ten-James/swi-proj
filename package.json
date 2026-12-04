@@ -1,6 +1,6 @@
 {
   "name": "swi-proj",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -24,8 +24,11 @@
     "test:c05": "tsx scripts/c05-unit-tests.ts",
     "test:c08": "tsx scripts/c08-baseline-tests.ts",
     "test:cr08": "tsx scripts/cr08-acceptance-tests.ts",
+    "test:v04": "tsx scripts/v04-acceptance-tests.ts",
     "trial:c10": "tsx scripts/c10-operations-trials.ts",
     "verify": "tsx scripts/verify.ts",
+    "validation:setup": "tsx scripts/validation-setup.ts",
+    "validation:readback": "tsx scripts/validation-readback.ts",
     "release:manifest": "tsx scripts/release-manifest.ts"
   },
   "dependencies": {

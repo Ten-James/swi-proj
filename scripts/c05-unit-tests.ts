@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readAgentFields } from "../src/lib/agent-fields";
 import { beginLoginAttempt, clearLoginFailures } from "../src/lib/login-throttle";
-import { parseInstant, parseInterval } from "../src/lib/request-body";
+import { parseInstant, parseInterval, readReservationFields } from "../src/lib/request-body";
 import {
   assertCanConfirm,
+  assertEditNeedsNoApproval,
   assertNoConfirmedOverlap,
   assertSlotGranularity,
   assertStartsInFuture,
@@ -14,6 +16,7 @@ import {
   overlapBounds,
   planCancel,
   planDecision,
+  planEdit,
   ReservationRuleViolation,
   SLOT_MINUTES,
   type ReservationRuleCode,
@@ -181,6 +184,54 @@ const cases: Array<[string, () => void]> = [
     for (let i = 0; i < 5; i += 1) beginLoginAttempt(email, t0);
     clearLoginFailures(email);
     assert.equal(beginLoginAttempt(email, t0), 0);
+  }],
+
+  // v0.4 — UC4 / OP-06 Edit (planEdit, BR-08)
+  ["edit: only the owner may edit; an Admin is not the owner", () => {
+    const reservation = { userId: "u1", agentId: "g1", status: "CONFIRMED" as const, startTime: at(10), endTime: at(11) };
+    const target = { agentId: "g1", startTime: at(12), endTime: at(13) };
+    assert.equal(planEdit(reservation, target, owner, at(8)), "REVALIDATE");
+    expectViolation(() => planEdit(reservation, target, stranger, at(8)), "NOT_OWNER", /owner/);
+    expectViolation(() => planEdit(reservation, target, admin, at(8)), "NOT_OWNER", /owner/);
+  }],
+  ["edit: only a CONFIRMED Reservation strictly before startTime is editable", () => {
+    const base = { userId: "u1", agentId: "g1", startTime: at(10), endTime: at(11) };
+    const target = { agentId: "g1", startTime: at(12), endTime: at(13) };
+    for (const status of ["PENDING_APPROVAL", "CANCELLED", "REJECTED", "EXPIRED"] as const) {
+      expectViolation(() => planEdit({ ...base, status }, target, owner, at(8)), "INVALID_STATE", new RegExp(status));
+    }
+    expectViolation(() => planEdit({ ...base, status: "CONFIRMED" }, target, owner, at(10)), "AFTER_START", /startTime/);
+    assert.equal(planEdit({ ...base, status: "CONFIRMED" }, target, owner, new Date(at(10).getTime() - 1)), "REVALIDATE");
+  }],
+  ["edit: same Agent and interval is NOTE_ONLY, any other change is REVALIDATE", () => {
+    const reservation = { userId: "u1", agentId: "g1", status: "CONFIRMED" as const, startTime: at(10), endTime: at(11) };
+    assert.equal(planEdit(reservation, { agentId: "g1", startTime: at(10), endTime: at(11) }, owner, at(8)), "NOTE_ONLY");
+    assert.equal(planEdit(reservation, { agentId: "g2", startTime: at(10), endTime: at(11) }, owner, at(8)), "REVALIDATE");
+    assert.equal(planEdit(reservation, { agentId: "g1", startTime: at(10), endTime: at(12) }, owner, at(8)), "REVALIDATE");
+  }],
+  ["edit: BR-08 an approval-required target Agent is APPROVAL_REQUIRED", () => {
+    assert.doesNotThrow(() => assertEditNeedsNoApproval(false));
+    expectViolation(() => assertEditNeedsNoApproval(true), "APPROVAL_REQUIRED", /approval/);
+  }],
+  ["adapter: Create/Edit fields share BR-01 parsing, 500-char note and empty note = none", () => {
+    const valid = readReservationFields({ agentId: "g1", startTime: "2035-01-01T10:00Z", endTime: "2035-01-01T11:00Z", note: "" });
+    assert.ok(valid.ok && valid.note === undefined);
+    assert.equal(readReservationFields({ startTime: "2035-01-01T10:00Z", endTime: "2035-01-01T11:00Z" }).ok, false);
+    assert.equal(readReservationFields({ agentId: "g1", startTime: "2035-01-01T10:00", endTime: "2035-01-01T11:00Z" }).ok, false);
+    assert.equal(readReservationFields({ agentId: "g1", startTime: "2035-01-01T10:00Z", endTime: "2035-01-01T11:00Z", note: "x".repeat(501) }).ok, false);
+  }],
+
+  // v0.4 — UC5 / OP-07 Agent administration (transport validation)
+  ["adapter: Agent fields require a 2–100 char name on create and typed flags", () => {
+    assert.equal(readAgentFields({}, true).ok, false);
+    assert.equal(readAgentFields({ name: "A" }, true).ok, false);
+    assert.equal(readAgentFields({ name: "x".repeat(101) }, true).ok, false);
+    assert.equal(readAgentFields({ name: "Agent", isActive: "yes" }, true).ok, false);
+    assert.equal(readAgentFields({ name: "Agent", description: "x".repeat(501) }, true).ok, false);
+    const created = readAgentFields({ name: "  Batch Runner ", requiresApproval: true }, true);
+    assert.ok(created.ok && created.name === "Batch Runner" && created.requiresApproval === true);
+    const cleared = readAgentFields({ description: "" }, false);
+    assert.ok(cleared.ok && cleared.description === null && cleared.name === undefined);
   }],
 ];
 
