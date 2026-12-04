@@ -7,7 +7,7 @@
 - **Projekt / doména rezervací:** AI Agent Reservation System. Exkluzivní rezervace
   výpočetního času sdílených AI Agentů s volitelným schválením Adminem (Next.js 16,
   Prisma 7, SQLite).
-- **Tým / cvičení:** tým SWI, cvičení C01–C12.
+- **Tým / cvičení:** tým IND0040, cvičení C01–C12.
 - **Členové (login):** IND0040, PRO0458, KOL0603, MER0126.
 - **Repozitář:** <https://github.com/Ten-James/swi-proj> (veřejný: commity, PR, tagy i běhy
   GitHub Actions jsou dostupné bez přihlášení).
