@@ -1,16 +1,20 @@
 flowchart TB
+  %% v0.4: added Agent Service (UC5); the C03 version is in tag c03-architecture
   subgraph RS[Reservation System]
     UI[Web UI\nrole: user/admin interaction]
     API[HTTP API Adapters\nrole: transport validation and response mapping]
     AUTH[Session & Authorization\nrole: authenticate actor\nowns: Session validity and role claims]
     RMS[Reservation Service\nrole: lifecycle, availability, approval\nowns: Reservation transitions and BR-02]
+    AGS[Agent Service\nrole: Agent administration, UC5\nowns: Agent catalogue changes]
     PERSIST[Prisma Persistence Adapter\nrole: transactional storage access]
     DB[(SQLite\nowns: persisted Users, Sessions, Agents, Reservations)]
 
     UI -->|HTTP commands and queries| API
     API -->|verify actor| AUTH
     API -->|typed use-case calls| RMS
+    API -->|UC5 Admin calls| AGS
     AUTH -->|User/Session reads| PERSIST
     RMS -->|transactional reads/writes| PERSIST
+    AGS -->|Agent reads/writes| PERSIST
     PERSIST -->|SQL| DB
   end

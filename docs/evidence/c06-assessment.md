@@ -1,6 +1,23 @@
-# C06 — Assessment Form (CZ)
+# C06 — Assessment
 
-## Projekt
+> **Cvičení:** C06 (vypořádání C07/C08) · **Platí pro:** hodnocená baseline `f200832` (merge PR #13, 2026-10-19) · **Stav:** historický záznam, vypořádání uzavřeno 2026-11-02
+
+C06 má dvě části: naše hodnocení cizího týmu a hodnocení, které jsme dostali, včetně
+vypořádání nálezů. Naše hodnocení projektu TaksiRezervuj je samostatně v
+[c06-nase-hodnoceni.md](c06-nase-hodnoceni.md). Tento dokument obsahuje přijaté hodnocení od
+týmu Parking reservation system (§ 1) a naše vypořádání jeho nálezů (§ 2).
+
+## 1. Přijaté hodnocení (tým Parking reservation system, 2026-10-24)
+
+Text hodnotitele je převzat beze změny, včetně jeho cest k souborům (platí pro strukturu
+dokumentace v době hodnocení). Dnešní umístění: `docs/specification.md` →
+[specifikace](../specifikace/specifikace.md), `docs/c02/operations/…` → sekce operací ve
+specifikaci, `docs/consistency-notes.md` → specifikace § Sémantika a konzistence,
+`docs/c03/…` → [architektura](../architektura/architektura.md), `docs/c05/detailed-design.md` →
+[detailní návrh](../architektura/detailni-navrh.md), `docs/team-approval.md` → specifikace
+§ Schválení baseline, `docs/evidence-and-evolution*.md` → soubory v `docs/evidence/`.
+
+### Projekt
 
 ```text
 Hodnotící tým: Parking reservation system (Systém pro rezervaci parkovacích míst) - JEC0014, TOK0030, SIK0224
@@ -10,20 +27,20 @@ Assessed commit/tag: aktuální repository HEAD f200832f6d67f9f1a5d1c848b73bf5d6
 Datum: 2026-10-24
 ```
 
-## Stavy
+### Stavy
 
 `YES / PARTLY / NO / N/A`
 
 Každý řádek musí obsahovat Evidence.
 
-## Baseline
+### Baseline
 
 | ID | Odpověď | Evidence / komentář |
 |---|---|---|
 | B1 Stejná identifikovaná baseline pro docs/code/tests | PARTLY | Evidence: aktuální repository HEAD je `f200832f6d67f9f1a5d1c848b73bf5d616232724` bez exact tagu, zatímco `docs/evidence-and-evolution.md` uvádí `b107a9d` / `c02-baseline-v0.2`, `docs/c03/checklist.md` uvádí `4669362` / `c03-architecture` a C05 evidence odkazuje na `c05-detailed-design`. `git status --short` byl čistý, ale dokumentace neidentifikuje aktuální HEAD jako jednu společnou assessed baseline. |
 | B2 Relevantní produkt nebo testy lze spustit | YES | Evidence: v izolovaném SQLite `DATABASE_URL=file:/tmp/c06-swi-proj-test.db` byly provedeny migrace a seed, aplikace byla spuštěna na `http://localhost:3000` a readiness `GET /api/agents` vrátil čtyři seeded agenty. `npm run test:api-persistence` skončil `C01 API persistence spike PASSED` a `npm run test:c02` skončil `C02 verification PASSED`; testovací data byla uklizena, server zastaven a assessed-project working tree zůstal čistý. |
 
-## C02 — Engineering Specification
+### C02 — Engineering Specification
 
 Vybraná operace: Create Reservation (OP-01)  
 Vybraný business rule / invariant: BR-02 — dvě `CONFIRMED` Reservation stejného Agenta se nesmí překrývat.
@@ -36,7 +53,7 @@ Vybraný business rule / invariant: BR-02 — dvě `CONFIRMED` Reservation stejn
 | R4 Implementace odpovídá specifikované semantics | PARTLY | Evidence: `src/lib/reservation-service.ts` provádí transakci, kontrolu agenta, overlap a kvóty a `src/lib/reservation-policy.ts` definuje `initialStatus`/hranice. Současně `docs/team-approval.md` ponechává baseline v0.2.1 (BR-06, offsety, limit poznámky) neschválenou, přestože tyto změny jsou v implementaci a dokumentované jako aktuální. Shoda s přesně schválenou baseline proto není jednoznačná. |
 | R5 Existuje vhodná verification evidence | YES | Evidence: `npm run test:c02` skutečně proběhl proti lokální disposable aplikaci a skončil `C02 verification PASSED`; zahrnul OP-01 Create, BR-02 overlap, half-open boundaries, souběžný Create a recheck overlap při Admin approval. `npm run test:api-persistence` navíc ověřil, že API ID a uložený DB záznam odpovídají. Historické výsledky v `docs/evidence-and-evolution-c02.md` tak mají aktuální opakovatelnou podporu pro vybraný C02 slice. |
 
-## C03 — Architecture
+### C03 — Architecture
 
 Vybraná responsibility: Reservation Service jako jediný vlastník lifecycle změn.  
 Vybraná interaction: Admin Approve s konfliktem vzniklým během čekání.  
@@ -49,7 +66,7 @@ Vybrané ADR/decision: ADR-001 — Reservation lifecycle owner.
 | A3 Dynamic interaction odpovídá skutečnému call path | YES | Evidence: sekvence v `docs/c05/detailed-design.md` vede `DecisionRouteHandler → ReservationService → ReservationPolicy → Prisma tx → ApiErrorResponse`; `src/app/api/reservations/[id]/decision/route.ts` autentizuje Admina a volá `decideReservation`, která čte Agenta, hledá overlap a mapuje chybu přes adapter. Aktuální `npm run test:c02` navíc prošel scénářem `OP-05 rechecks overlap that appeared while waiting`. |
 | A4 ADR/decision odpovídá současné implementaci | YES | Evidence: ADR-001 volí modulární monolit s jediným Reservation Service; současný `src/lib/reservation-service.ts` používá Prisma transakce a route handlery jsou adaptéry. |
 
-## C04 — Quality & Measurement
+### C04 — Quality & Measurement
 
 Quality concern: není dohledán C04 artifact  
 Criterion: není dohledán evaluovatelný criterion
@@ -60,7 +77,7 @@ Criterion: není dohledán evaluovatelný criterion
 | Q2 Measurement měří criterion ve správném contextu | NO | Evidence: nebyl nalezen C04 measurement/protokol s podmínkami a výsledkem. Historické PASS tabulky v `docs/evidence-and-evolution*.md` jsou funkční/verification evidence, ne měření konkrétního C04 quality criterion. |
 | Q3 Decision odpovídá výsledku měření | NO | Evidence: bez identifikovaného C04 criterion a measurement nelze ověřit trade-off ani engineering decision; žádný takový C04 decision artifact nebyl v dodaném projektu nalezen. |
 
-## C05 — Detailed Design & Unit Verification
+### C05 — Detailed Design & Unit Verification
 
 Vybraná software unit: čistý modul `src/lib/reservation-policy.ts`
 
@@ -72,9 +89,9 @@ Vybraná software unit: čistý modul `src/lib/reservation-policy.ts`
 | D4 Relevantní branches/boundaries/states/failures jsou ověřeny | YES | Evidence: `scripts/c05-unit-tests.ts` skončil `C05 unit tests PASSED: 20/20` a pokryl hranice intervalů, quota, terminální stavy, expiraci, invalid state, unauthorized actor a inactive/overlap. `npm run test:c02` dále aktuálně prošel boundary, concurrent Create, pending approval, expiration a decision recheck scénáře. |
 | D5 Vybraný test má smysluplný oracle/expected result | YES | Evidence: testy používají explicitní očekávání (`true/false`, stavové výsledky a `ReservationRuleCode`) odvozená z BR-01–BR-06 a REQ-08–REQ-12, např. `cancel: cancellation exactly at startTime is rejected` v `scripts/c05-unit-tests.ts`. |
 
-## Candidate findings
+### Candidate findings
 
-### F1
+#### F1
 
 ```text
 Source: C04 requirement / project documentation
@@ -86,7 +103,7 @@ Verification performed: Statická inventura dokumentace a porovnání s požadov
 Result: VERIFIED FINDING
 ```
 
-### F2
+#### F2
 
 ```text
 Source: C02 baseline governance
@@ -98,7 +115,7 @@ Verification performed: Ověřen aktuální HEAD, exact tag (žádný) a čistý
 Result: VERIFIED FINDING
 ```
 
-### F3
+#### F3
 
 ```text
 Source: C02 baseline governance
@@ -110,8 +127,18 @@ Verification performed: Statické porovnání schvalovacího dokumentu s impleme
 Result: VERIFIED FINDING
 ```
 
-| Finding | ACCEPTED / REJECTED / DEFERRED | Reason/evidence | Action / no-change |
-|---|---|---|---|
-| F1 | PENDING — owner response not provided | Vlastník musí dodat nebo odkázat C04 concern, criterion, measurement a decision; z projektu je nelze ověřit. | Vyžaduje se reakce vlastníka a případné doplnění C04 evidence; bez ní nelze Q1–Q3 povýšit z NO. |
-| F2 | PENDING — owner response not provided | Aktuální HEAD je ověřitelný, ale dokumentace uvádí více historických baseline/tagů a neidentifikuje jednu společnou assessed baseline. | Vyžaduje se potvrzení vlastníka, která baseline je hodnocená, a doložení shody docs/code/tests. |
-| F3 | PENDING — owner response not provided | Tým approval dokument výslovně ponechává baseline v0.1–v0.2.1 neschválené, přesto je v0.2.1 implementováno. | Vyžaduje se potvrzení vlastníka, která baseline je schválená, nebo oddělení schválené specifikace od novějšího kódu. |
+## 2. Vypořádání nálezů (owner disposition)
+
+Hodnotitel nechal vypořádání ve stavu „PENDING — owner response not provided“. Tým nálezy
+ověřil na hodnocené baseline `f200832` a rozhodl o nich před CP1 (C07/C08). Rozhodnutí bylo
+prezentováno v CP1 decku (`presentation/src/slides.tsx`, slajdy „A5 · C06“, PDF
+`presentation/agent-reservations.pdf`); zde je zapsáno do dokumentace.
+
+| Finding | Ověření | Rozhodnutí | Důvod / evidence | Akce / closure |
+|---|---|---|---|---|
+| F1 — chybí C04 Quality & Measurement | **VERIFIED FINDING** — `git ls-tree f200832 docs` neobsahuje žádný C04 dokument; `README.md` C04 neodkazoval | **ACCEPT** | C04 skutečně chybělo; řetězec concern → criterion → measurement → decision nebyl dohledatelný | doplněno `5bc56b0` (dokument C04), `7490c25` (měření QC-01/03/04 v `test:c02`), `dd85ada` (výsledky měření 2026-11-02: 34/34 **PASS**). **UZAVŘENO** — [c04-kvalita-a-mereni.md](c04-kvalita-a-mereni.md); měření hlídá CI při každé změně |
+| F2 — více baseline/tagů, žádná společná hodnocená baseline | **REJECTED CANDIDATE** | **REJECT** | různé commity/tagy v dokumentech jsou identifikace historických checkpointů C02, C03, C05 (zadání je vyžaduje zachovat); hodnocená verze je jednoznačně HEAD `f200832` | no-change. Pozn.: tagy `c02-baseline-v0.2` a `c03-architecture` uvedené v dokumentech v repozitáři tehdy skutečně neexistovaly; doplněny dodatečně 2026-12-04 na `b107a9d` a `4669362` |
+| F3 — baseline v0.1–v0.2.1 nebyla schválena týmem, v0.2.1 přitom v kódu | **VERIFIED FINDING** — `docs/team-approval.md` na `f200832` měl nezaškrtnutý status | **ACCEPT** | implementace předběhla formální schválení | schválení zapsáno `dd85ada` (v0.1 IND0040, v0.2 IND0040 + KOL0603, v0.2.1 IND0040). **UZAVŘENO** — [specifikace § Schválení baseline](../specifikace/specifikace.md) |
+
+Nejdůležitější nález pro CP1 byl F1 (tři hodnocení NO v Q1–Q3 z jediné příčiny); jeho
+technické uzavření je v [c04-kvalita-a-mereni.md](c04-kvalita-a-mereni.md) § 4 a § 6.

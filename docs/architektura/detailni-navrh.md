@@ -1,9 +1,12 @@
-# C05 — Detailed Design
+# C05 — Detailní návrh
 
-Vstup: architektura C03 ([architecture.md](../c03/architecture.md),
-[ADR-001](../c03/adr/ADR-001-reservation-lifecycle-owner.md)) a specifikace v0.2
-(`BR-01` až `BR-05`, `REQ-06` až `REQ-12`); doplněno o `BR-06` (v0.2.1) a `BR-07` /
-`REQ-13` (v0.3, CR-08).
+> **Cvičení:** C05, doplňováno v0.2.1, C09 (v0.3) a v0.4 · **Platí pro:** C05 návrh v tagu `c05-detailed-design`; aktuální stav odpovídá v0.4 · **Stav:** aktuální
+
+Vstup: architektura C03 ([architektura](architektura.md),
+[ADR-001](adr-001-vlastnik-zivotniho-cyklu.md)) a specifikace v0.2
+(`BR-01` až `BR-05`, `REQ-06` až `REQ-12`); doplněno o `BR-06` (v0.2.1), `BR-07` /
+`REQ-13` (v0.3, CR-08) a OP-06 Edit s `BR-08` (v0.4, `REQ-14`, `REQ-15`). Evidence
+spuštění testů: [C05 evidence](../evidence/c05-detailni-navrh.md).
 
 ## 1. Vybraná architektonická jednotka
 
@@ -14,7 +17,7 @@ schválení/zamítnutí a expiraci.
 **Related requirement(s):** `REQ-06`, `REQ-07` (Create), `REQ-08` (Cancel),
 `REQ-09` (podmínky Approve), `REQ-10` (souběh), `REQ-11` (Reject),
 `REQ-12` (expirace) a změna OP-01 ve v0.2 (počáteční stav podle
-`requiresApproval`, [specifikace](../specification.md) – Dopad změny, OP-01).
+`requiresApproval`, [specifikace](../specifikace/specifikace.md) – historie v0.2, OP-01).
 
 **Related scenario(s):** Create (OP-01), Cancel (OP-04), Approve/Reject včetně
 konfliktu, který vznikl během čekání (OP-05, C03 sekvence H1).
@@ -79,6 +82,9 @@ Selhání pravidla je vždy `ReservationRuleViolation` s jedním z kódů:
 | `DURATION_EXCEEDED` | `BR-07` (v0.3) – `endTime − startTime` > 4 h | 400 |
 | `AGENT_INACTIVE` | `BR-05` | 409 |
 | `AGENT_UNAVAILABLE` | `BR-02` – existuje překrývající `CONFIRMED` | 409 |
+| `APPROVAL_REQUIRED` | `BR-08` (v0.4) – úprava by přesunula Reservation na Agenta se schválením | 409 |
+
+Pozn. (v0.4): u Editu znamená `NOT_OWNER` „actor není vlastník“ (Admin výjimku nemá).
 
 ```text
 overlapBounds(interval) : { startsBefore, endsAfter }
@@ -132,6 +138,19 @@ isSlotAligned(instant) : boolean
 
 assertWithinQuota(activeCount, maxReservations) : void
   Failures: QUOTA_EXCEEDED pokud activeCount >= maxReservations
+
+planEdit(reservation, target, actor, now) : NOTE_ONLY | REVALIDATE      (v0.4, OP-06)
+  Preconditions: reservation existuje; target je interval po BR-01 (start < end)
+  Postconditions:
+    - NOTE_ONLY   <=> target.agentId, startTime a endTime jsou shodné s reservation
+    - REVALIDATE  <=> změnil se Agent nebo interval
+  Failures (v tomto pořadí):
+    - NOT_OWNER      actor.id ≠ reservation.userId (platí i pro ADMIN)
+    - INVALID_STATE  status ≠ CONFIRMED
+    - AFTER_START    now >= reservation.startTime
+
+assertEditNeedsNoApproval(targetRequiresApproval) : void               (BR-08, v0.4)
+  Failures: APPROVAL_REQUIRED pokud cílový Agent vyžaduje schválení
 ```
 
 Pomocné: `intervalsOverlap(a, b)`, `initialStatus(agent)`, `isPendingExpired(r, now)`.
@@ -224,12 +243,18 @@ sequenceDiagram
 | `createReservation` | vytvořit Reservation | `userId, agentId, interval, note` → Reservation | interval validován adaptérem (`start < end`, offset) | stav dle `initialStatus`; `BR-02`, `BR-04`, `BR-06`, `BR-07` platí | expirace propadlých PENDING, insert | `START_IN_PAST`, `NOT_SLOT_ALIGNED`, `DURATION_EXCEEDED`, 404 Agent, `AGENT_UNAVAILABLE`, 401 User, `QUOTA_EXCEEDED` |
 | `cancelReservation` | zrušit nebo expirovat | `id, actor, now` → `{reservation, expired}` | Reservation existuje | stav dle `planCancel` | update `status` | 404, `NOT_OWNER`, `INVALID_STATE`, `AFTER_START` |
 | `decideReservation` | Approve/Reject | `id, decision, now` → `{reservation, expired}` | Reservation existuje | stav dle `planDecision` + `assertCanConfirm` | update `status` | 404, `INVALID_STATE`, `AGENT_INACTIVE`, `AGENT_UNAVAILABLE` |
+| `editReservation` *(v0.4)* | upravit budoucí `CONFIRMED` | `id, {agentId, interval, note?}, actor, now` → Reservation | interval validován adaptérem (`readReservationFields`) | stejné id, stav `CONFIRMED`; při `REVALIDATE` platí `BR-02` (bez sebe sama), `BR-05`, `BR-06`, `BR-07`, `BR-08` | update `agentId`, `startTime`, `endTime`, `note` | 404 Reservation/Agent, `NOT_OWNER`, `INVALID_STATE`, `AFTER_START`, `START_IN_PAST`, `NOT_SLOT_ALIGNED`, `DURATION_EXCEEDED`, `APPROVAL_REQUIRED`, `AGENT_UNAVAILABLE` |
 | `findConfirmedOverlap` | dotaz `BR-02` | `client, agentId, interval, excludeId?` → `{id} \| null` | – | výsledek odpovídá `intervalsOverlap` | čtení | – |
 | `planCancel` / `planDecision` | čisté rozhodnutí | viz kontrakty | viz kontrakty | beze změny vstupů | žádné | `ReservationRuleViolation` |
 
 Gettery, seznamové dotazy (`list*`) a `checkAgentAvailability` nejsou v DD
 rozpracovány – nemají vlastní algoritmus nad rámec `BR-02` a sdílí
 `findConfirmedOverlap`.
+
+`Agent Service` (`src/lib/agent-service.ts`, v0.4, OP-07) nemá rozhodovací logiku nad
+rámec CRUD: `createAgent` (kapacita 1, aktivní), `updateAgent` (název, popis,
+`isActive`, `requiresApproval`), `listAllAgents`. Unikátnost názvu hlídá DB (`P2002` →
+409), neznámé id `P2025` → 404. Validace vstupu je v adaptéru (`readAgentFields`).
 
 ## 8. Algoritmus / rozhodovací logika
 
@@ -274,6 +299,26 @@ transakce: Agent existuje a je aktivní (BR-05) -> 404
 minulosti, a před DB kontrolami, protože jde o vstupní chybu. Cancel a Decision
 `BR-07` nevolají – Reservation uložené před v0.3 se znovu nevalidují.
 
+### Edit (`editReservation`) — pořadí kontrol (v0.4)
+
+```text
+adaptér: readReservationFields (BR-01, offset, poznámka ≤ 500) -> 400
+transakce: Reservation existuje                    -> 404
+           planEdit                                -> NOT_OWNER | INVALID_STATE | AFTER_START
+           if REVALIDATE:
+             assertStartsInFuture (BR-06)          -> START_IN_PAST
+             assertSlotGranularity (BR-07)         -> NOT_SLOT_ALIGNED | DURATION_EXCEEDED
+             Agent existuje a je aktivní (BR-05)   -> 404
+             assertEditNeedsNoApproval (BR-08)     -> APPROVAL_REQUIRED
+             assertNoConfirmedOverlap (BR-02, excludeId = id) -> AGENT_UNAVAILABLE
+           update (stav zůstává CONFIRMED, prázdná poznámka = null)
+```
+
+Vlastnictví a stav se kontrolují dřív než vstupní pravidla, protože bez nich nemá smysl
+o úpravě rozhodovat. `NOTE_ONLY` pravidla Agenta a intervalu nekontroluje, takže
+poznámku lze změnit i u Reservation uložené před v0.3 nebo u Agenta se schválením.
+`BR-04` se nekontroluje, protože počet aktivních Reservation se nemění.
+
 ## 9. Rozhodnutí záměrně ponechaná v kódu
 
 - Konkrétní Prisma dotazy, `select`/`orderBy`, sestavení filtrů (hranice překryvu
@@ -302,7 +347,13 @@ Implementace: `scripts/c05-unit-tests.ts`, spuštění `npm run test:c05`
 | idempotence `BR-03` | opakované zrušení nemění stav | unit | `cancel: repeated cancel is idempotent` |
 | failure behavior `assertStartsInFuture` (`BR-06`) | začátek přesně v `now` i dříve je `START_IN_PAST` | unit | `future start: …` |
 | contract `assertSlotGranularity` (`BR-07`, v0.3) | minuta/sekunda/ms mimo mřížku → `NOT_SLOT_ALIGNED`; 4:00 projde, 4:15 → `DURATION_EXCEEDED`; offset `+05:45` se hodnotí na instantu | unit | `slot granularity: …` |
-| collaboration Create ↔ HTTP ↔ SQLite (`BR-07`) | 400 s kódem a žádný nový řádek; stará data lze schválit/zrušit; pořadí `BR-06` → `BR-07` → `BR-05` | integration | `npm run test:cr08` (TC-CR08-01 … 07) |
+| collaboration Create ↔ HTTP ↔ SQLite (`BR-07`) | 400 s kódem a žádný nový řádek; stará data lze schválit/zrušit; pořadí `BR-06` → `BR-07` → `BR-05` | integration | `npm run test:cr08` (TC-CR08-01 … 06) a regrese `npm run test:c08` (označovaná jako TC-CR08-07) |
+| algorithm branch `planEdit` (v0.4) | cizí User i Admin → `NOT_OWNER` | unit | `edit: only the owner may edit; an Admin is not the owner` |
+| algorithm branch `planEdit` (v0.4) | jen `CONFIRMED` přísně před `startTime` | unit | `edit: only a CONFIRMED Reservation strictly before startTime is editable` |
+| contract `planEdit` (v0.4) | stejný Agent a interval → `NOTE_ONLY`, jinak `REVALIDATE` | unit | `edit: same Agent and interval is NOTE_ONLY, any other change is REVALIDATE` |
+| failure behavior `assertEditNeedsNoApproval` (`BR-08`) | Agent se schválením → `APPROVAL_REQUIRED` | unit | `edit: BR-08 an approval-required target Agent is APPROVAL_REQUIRED` |
+| adaptér `readReservationFields` / `readAgentFields` (v0.4) | sdílená validace Create/Edit; pravidla polí Agenta | unit | `adapter: Create/Edit fields …`, `adapter: Agent fields …` |
+| collaboration Edit / správa Agentů ↔ HTTP ↔ SQLite (v0.4) | stejné id, překryv jen se sebou samým projde, odmítnutá úprava nic nemění, deaktivace zastaví Create | integration | `npm run test:v04` (TC-V04-01 … 07) |
 | contract `assertNoConfirmedOverlap` | Create i Approve hlásí `AGENT_UNAVAILABLE` | unit | `overlap rule: …` |
 | collaboration service ↔ policy ↔ Prisma ↔ adaptér | konflikt vzniklý během čekání nepotvrdí Approve (409); souběžné Create/Approve; chybný payload → 400 | component/integration | C02 scénáře (`npm run test:c02`, vyžaduje běžící aplikaci) |
 
@@ -330,9 +381,13 @@ Implementace: `scripts/c05-unit-tests.ts`, spuštění `npm run test:c05`
 | Service volá policy a zůstává jediným zapisovatelem | YES | `src/lib/reservation-service.ts`, architecture check | keep |
 | Pořadí kontrol Cancel/Decision beze změny chování | YES | `npm run test:c02` 26/26 | keep |
 | Testy odvozené z DD | YES | `scripts/c05-unit-tests.ts` (20 testů od v0.2.1) | keep |
-| Testy spuštěny | YES | [evidence](../evidence-and-evolution.md#c05-dd-verification-evidence) | keep |
+| Testy spuštěny | YES | [C05 evidence](../evidence/c05-detailni-navrh.md) | keep |
 | Plán quota počítá v service, ne v policy | PARTLY | `createReservation` počítá `count` dotazem | keep – počítání je I/O, pravidlo je v policy |
 | Překryv při Create rozhoduje policy | YES (v0.2.1) | `assertNoConfirmedOverlap` v `createReservation` | původně `ApiError` 409 v service – update code |
 | `BR-06` začátek v budoucnosti | YES (v0.2.1) | `assertStartsInFuture`, unit + C02 test | nové pravidlo z code review |
 | `BR-05` při Create v policy | NO (vědomě) | `createReservation` (404) | keep – viz §9 |
 | `BR-07` mřížka a max. délka (v0.3, CR-08) | YES (C09) | `assertSlotGranularity` v `createReservation`; unit + `test:cr08` | nové pravidlo z CR-08 |
+| Edit rozhoduje policy, zapisuje service (v0.4) | YES | `planEdit`, `assertEditNeedsNoApproval` → `editReservation`; unit + `test:v04` | nová operace OP-06 |
+| `BR-05` při Edit v policy | NO (vědomě) | `editReservation` (404), stejně jako Create | keep – viz §9 |
+| Katalog Agentů má jediného zapisovatele (v0.4) | YES | `src/lib/agent-service.ts`, pravidlo v `scripts/architecture-check.ts` | nová operace OP-07 |
+| Testy odvozené z DD (stav v0.4) | YES | `scripts/c05-unit-tests.ts`, 32 testů | keep |

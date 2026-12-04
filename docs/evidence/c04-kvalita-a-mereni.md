@@ -1,14 +1,17 @@
-# C04 — Quality & Measurement
+# C04 — Kvalita a měření
 
-Vstup: specifikace v0.2.1 ([specification.md](../specification.md) – `BR-01`,
+> **Cvičení:** C04 · **Platí pro:** Specification Baseline v0.2.1, měření na commitu `046bc8c` · **Stav:** historický záznam
+
+Quality concern integrita dat pod souběhem, jeho kritéria, měření a rozhodnutí. Vstup: specifikace v0.2.1 ([specifikace](../specifikace/specifikace.md) – `BR-01`,
 `BR-02`, `BR-04`, `REQ-07`, `REQ-10`), architektura C03
-([architecture.md](../c03/architecture.md),
-[ADR-001](../c03/adr/ADR-001-reservation-lifecycle-owner.md)) a detailní návrh C05
-([detailed-design.md](../c05/detailed-design.md)).
+([architektura](../architektura/architektura.md),
+[ADR-001](../architektura/adr-001-vlastnik-zivotniho-cyklu.md)) a detailní návrh C05
+([detailní návrh](../architektura/detailni-navrh.md)).
 
-Dokument odpovídá na C06 nález **F1** ([review.md](../review.md)): v projektu
+Dokument odpovídá na C06 nález **F1** ([C06 assessment](c06-assessment.md)): v projektu
 chyběl dohledatelný řetězec *quality concern → evaluable criterion → measurement
-→ trade-off/decision*.
+→ trade-off/decision*. Kritéria `QC-01`–`QC-04` jsou scénáře `C04 …` v
+`scripts/c02-verification.ts`.
 
 ## 1. Quality concern
 
@@ -118,7 +121,7 @@ Běh `npm run test:c02` 2026-11-02 13:40 UTC na commitu `046bc8c`: čistá SQLit
 
 ### 4.2 Původní měření (2026-10-19)
 
-Zdroj: zaznamenané běhy C02 sady ([evidence-and-evolution.md](../evidence-and-evolution.md#code-review-fixes--specification-baseline-v021)),
+Zdroj: zaznamenané běhy C02 sady ([code review v0.2.1](code-review-v0.2.1.md#2-ověření)),
 čistá SQLite, `next build` + `next start`, dva běhy po sobě: `QC-01` a `QC-02`
 pro `K = 2` **PASS**.
 
@@ -183,3 +186,9 @@ níže.
   v souladu s ADR-001, ale nepřenositelné na jiné nasazení.
 - `QC-04` přes HTTP statusy nepozná chybu, kdy by API vrátilo `409`, ale zápis
   přesto proběhl; proto existuje přímá kontrola DB (akce 3).
+
+## 9. Schválení specifikace (C06 F3)
+
+Baseline v0.1, v0.2 a v0.2.1 schváleny týmem, viz
+[specifikace § Schválení baseline](../specifikace/specifikace.md)
+(IND0040, v0.2 také KOL0603; data podle commitů `cf37879`, `b107a9d`, `6fd380f`).
