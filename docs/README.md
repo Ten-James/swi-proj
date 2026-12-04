@@ -28,6 +28,8 @@ docs/
 │   ├── architektura/             C03 diagramy (Mermaid .mmd)
 │   └── obrazky/
 └── evidence/                     záznamy cvičení C01–C12 a v0.4
+    ├── vysledky-testu/           výstupy finálního npm run verify
+    └── screenshoty/              snímky běžící aplikace
 ```
 
 ## 2. Aktuální stav produktu
@@ -57,7 +59,7 @@ docs/
 | C08 | [Řízená změna CR-08](evidence/c08-rizena-zmena.md) |
 | C09 | [Integrace, CI a release](evidence/c09-integrace-a-release.md) |
 | C10 | [Provozní situace a logy](evidence/c10-provoz-a-logy.md) |
-| v0.4 | [Dokončení rozsahu (UC4, UC5)](evidence/v0.4-dokonceni-rozsahu.md) |
+| v0.4 | [Dokončení rozsahu (UC4, UC5)](evidence/v0.4-dokonceni-rozsahu.md), [výsledky testů](evidence/vysledky-testu/README.md), [screenshoty aplikace](evidence/screenshoty/README.md) |
 | C11 | [Validační plány A–D](evidence/c11-validacni-plany.md) |
 | C12 | [Záznam validace](evidence/c12-validace.md) |
 

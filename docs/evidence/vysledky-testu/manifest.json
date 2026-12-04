@@ -1,0 +1,179 @@
+{
+  "product": "swi-proj",
+  "version": "0.4.0",
+  "generatedAt": "2026-12-04T08:02:19.809Z",
+  "source": {
+    "commit": "f912f7f04dfc1f867143e2a5c5e6d15688b50eea",
+    "dirty": false,
+    "tags": [
+      "v0.4.0"
+    ],
+    "branch": "final-submission"
+  },
+  "runtime": {
+    "node": "v26.8.1",
+    "npm": "11.19.0",
+    "platform": "linux 7.2.6-76070206-generic x64",
+    "ci": null
+  },
+  "dependencies": {
+    "lockfile": "package-lock.json",
+    "sha256": "b47034bc507ed1d3536e690ce7a953a711ec235fd537558f56c914ebbf8adc8b",
+    "install": "npm ci"
+  },
+  "database": {
+    "provider": "sqlite (@prisma/adapter-better-sqlite3)",
+    "schemaSha256": "46694d5badb94a4de55d7593261b96e0c93b822ae5b5aef52505d0628e321adc",
+    "latestMigration": "20261003131709_c02_authentication",
+    "migrations": [
+      {
+        "name": "20260915071546_init",
+        "sha256": "69ebc00c40f16765ffa3af0228f833caf4056cd71fded2f05a193c0d541d2988"
+      },
+      {
+        "name": "20261003121659_c02_approval_workflow",
+        "sha256": "c346956c481e50af00f261e8841c660a333a3b30fec61840a5ad3a330aaf3312"
+      },
+      {
+        "name": "20261003131709_c02_authentication",
+        "sha256": "1c8dff2e14b64b8afb4066dd819a65cc2b2805d74a205ff97348c104e81b0ea3"
+      }
+    ],
+    "apply": "npm run db:deploy"
+  },
+  "configuration": {
+    "DATABASE_URL": "file:./verify.db",
+    "API_URL": "http://localhost:3100",
+    "NODE_ENV": "unset (next start runs production)",
+    "secrets": "none required; demo Admin credentials come from prisma/seed.ts and are documented in README"
+  },
+  "build": {
+    "buildId": "BsK0CWic4UfZ9gz1AlrXr",
+    "digest": "88211f8dfa4d91e3a2a850c02089a2ca9efb4a096c939514205d7ab3bc8e17ba",
+    "digestScope": ".next/** excluding cache, trace, trace-build, diagnostics, node_modules (links to installed packages)",
+    "files": 790,
+    "bytes": 168537187
+  },
+  "verification": {
+    "verdict": "PASS",
+    "commit": "f912f7f04dfc1f867143e2a5c5e6d15688b50eea",
+    "buildId": "BsK0CWic4UfZ9gz1AlrXr",
+    "finishedAt": "2026-12-04T08:02:19.326Z",
+    "databaseUrl": "file:./verify.db",
+    "apiUrl": "http://localhost:3100",
+    "steps": [
+      {
+        "step": "lint",
+        "command": "npm run lint",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 2.7
+      },
+      {
+        "step": "typecheck",
+        "command": "npm run typecheck",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 1.5
+      },
+      {
+        "step": "unit tests (C05 + BR-07 + v0.4)",
+        "command": "npm run test:c05",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0.2
+      },
+      {
+        "step": "architecture rules (C03/C05/C10/v0.4)",
+        "command": "npm run test:architecture",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0.2
+      },
+      {
+        "step": "reset isolated database",
+        "command": "rm file:./verify.db",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0
+      },
+      {
+        "step": "apply migrations",
+        "command": "npm run db:deploy",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0.8
+      },
+      {
+        "step": "seed",
+        "command": "npm run db:seed",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 1
+      },
+      {
+        "step": "production build",
+        "command": "npm run build",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 4
+      },
+      {
+        "step": "start production server",
+        "command": "next start -p 3100",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0.6
+      },
+      {
+        "step": "API persistence spike (C01)",
+        "command": "npm run test:api-persistence",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0.5
+      },
+      {
+        "step": "behaviour verification (C02)",
+        "command": "npm run test:c02",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 4.8
+      },
+      {
+        "step": "baseline regression TC-C08-01/02",
+        "command": "npm run test:c08",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0.6
+      },
+      {
+        "step": "CR-08 acceptance TC-CR08-01..06",
+        "command": "npm run test:cr08",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0.7
+      },
+      {
+        "step": "v0.4 acceptance TC-V04-01..07 (UC4, UC5)",
+        "command": "npm run test:v04",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 1.1
+      },
+      {
+        "step": "stop production server",
+        "command": "kill",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 0
+      },
+      {
+        "step": "operational trials C10 (own server and c10.db)",
+        "command": "npm run trial:c10",
+        "status": "PASS",
+        "exitCode": 0,
+        "seconds": 26.8
+      }
+    ]
+  }
+}

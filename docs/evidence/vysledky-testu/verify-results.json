@@ -1,0 +1,122 @@
+{
+  "verdict": "PASS",
+  "commit": "f912f7f04dfc1f867143e2a5c5e6d15688b50eea",
+  "buildId": "BsK0CWic4UfZ9gz1AlrXr",
+  "finishedAt": "2026-12-04T08:02:19.326Z",
+  "databaseUrl": "file:./verify.db",
+  "apiUrl": "http://localhost:3100",
+  "steps": [
+    {
+      "step": "lint",
+      "command": "npm run lint",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 2.7
+    },
+    {
+      "step": "typecheck",
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 1.5
+    },
+    {
+      "step": "unit tests (C05 + BR-07 + v0.4)",
+      "command": "npm run test:c05",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.2
+    },
+    {
+      "step": "architecture rules (C03/C05/C10/v0.4)",
+      "command": "npm run test:architecture",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.2
+    },
+    {
+      "step": "reset isolated database",
+      "command": "rm file:./verify.db",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0
+    },
+    {
+      "step": "apply migrations",
+      "command": "npm run db:deploy",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.8
+    },
+    {
+      "step": "seed",
+      "command": "npm run db:seed",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 1
+    },
+    {
+      "step": "production build",
+      "command": "npm run build",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 4
+    },
+    {
+      "step": "start production server",
+      "command": "next start -p 3100",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.6
+    },
+    {
+      "step": "API persistence spike (C01)",
+      "command": "npm run test:api-persistence",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.5
+    },
+    {
+      "step": "behaviour verification (C02)",
+      "command": "npm run test:c02",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 4.8
+    },
+    {
+      "step": "baseline regression TC-C08-01/02",
+      "command": "npm run test:c08",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.6
+    },
+    {
+      "step": "CR-08 acceptance TC-CR08-01..06",
+      "command": "npm run test:cr08",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.7
+    },
+    {
+      "step": "v0.4 acceptance TC-V04-01..07 (UC4, UC5)",
+      "command": "npm run test:v04",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 1.1
+    },
+    {
+      "step": "stop production server",
+      "command": "kill",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0
+    },
+    {
+      "step": "operational trials C10 (own server and c10.db)",
+      "command": "npm run trial:c10",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 26.8
+    }
+  ]
+}
