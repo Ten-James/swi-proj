@@ -204,7 +204,8 @@ Migrace: žádná nová, `npm run db:deploy` na existující DB nic nemění.
 - Zelené CI samo o sobě není souhlas s nasazením.
 
 > **Pozdější stav (2026-12-04):** podmínky (1) peer review CR-08, (2) nezávislý čistý
-> checkout a (4) schválení Specification v0.3: stále PENDING; zaznamenání čeká na tým
+> checkout: stále PENDING; zaznamenání čeká na tým. (4) Schválení Specification v0.3: splněno
+> dodatečně 2026-12-04 (KOL0603, [specifikace § 9](../specifikace/specifikace.md#9-schválení-baseline))
 > (viz `../../SUBMISSION.md`). Podmínka (3): merge do `main` proběhl jako `3c55a14`, CI
 > run 43901368574 na tomto commitu **success**, tag `v0.3.0-rc.1` vytvořen dodatečně
 > 2026-12-04 na `3c55a14` (viz [§ 2](#2-před--po)).

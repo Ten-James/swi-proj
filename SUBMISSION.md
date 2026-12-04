@@ -36,7 +36,7 @@ Testy a jejich mapování na požadavky jsou ve [verifikačním plánu](docs/spe
 | Confirm Reservation (OP-03) | YES | YES | YES | YES | spec OP-03 (Confirm je atomický krok uvnitř Create, viz spec § Sémantika); `test:c02` `OP-03 allows at most one concurrent conflicting Create`, C04 QC-01/QC-04 |
 | Cancel Reservation (OP-04) | YES | YES | YES | YES | spec OP-04; DD § 8 `planCancel`; `test:c02` `OP-04 …`; unit `cancel: …` |
 | Approval workflow, C02 v0.2 (OP-05 Approve/Reject, expirace) | YES | YES | YES | YES | spec historie v0.2 a OP-05; architektura H1; DD § 6, § 8 `planDecision`; `test:c02` `OP-05 …`, `REQ-10 …`, `REQ-12 …` |
-| Edit Reservation, UC4 (OP-06, v0.4) | YES | YES | YES | YES | spec OP-06, `BR-08`; DD § 8 *Edit*; `editReservation`; `test:v04` TC-V04-01 … 04. Specifikace v0.4 **není schválena týmem** |
+| Edit Reservation, UC4 (OP-06, v0.4) | YES | YES | YES | YES | spec OP-06, `BR-08`; DD § 8 *Edit*; `editReservation`; `test:v04` TC-V04-01 … 04. Specifikace v0.4 schválena týmem (KOL0603, 2026-12-04) |
 | Správa Agentů, UC5 (OP-07, v0.4) | YES | PARTLY | YES | YES | spec OP-07; architektura N (`Agent Service`), DD § 7 jen CRUD bez vlastní logiky; `test:v04` TC-V04-05 … 07 |
 | Business rules `BR-01`–`BR-08`, invariant `BR-02` | YES | YES | YES | YES | spec § Doménová pravidla; `BR-02` drží i pod souběhem (C04 QC-01…04 **PASS**); `BR-05` při Create/Edit rozhoduje service, ne policy (vědomě, DD § 9) |
 | Autentizace a role (AR-01) | YES | YES | YES | YES | spec AR-01; `test:c02` `Authentication …`, `Login is throttled …`, `Admin API requires the ADMIN role` |
@@ -90,7 +90,7 @@ tagy a commity uvedenými v jednotlivých záznamech.
 | C06 — hodnocení jiného týmu, přijaté nálezy, vypořádání | naše hodnocení projektu TaksiRezervuj: [docs/evidence/c06-nase-hodnoceni.md](docs/evidence/c06-nase-hodnoceni.md); přijaté hodnocení (tým Parking) a vypořádání F1–F3: [docs/evidence/c06-assessment.md](docs/evidence/c06-assessment.md). Code review v0.2.1: [docs/evidence/code-review-v0.2.1.md](docs/evidence/code-review-v0.2.1.md) |
 | C07/C08 (CP1) — A technical review, B rizika, C šestislajdový status report | původní deck: [presentation/agent-reservations.pdf](presentation/agent-reservations.pdf) (A: s. 2–17, C: s. 19–24), zdroj `presentation/src/slides.tsx`; B a stav akcí: [docs/evidence/c07-c08-cp1.md](docs/evidence/c07-c08-cp1.md) § 4–5 |
 | C08 — řízená změna, baseline testy, impact/options, rozhodnutí | [docs/evidence/c08-rizena-zmena.md](docs/evidence/c08-rizena-zmena.md) (Change Card CR-08, Impact Matrix, Options A–E, ACCEPT A, TC-C08-01/02); tag `c08-baseline`; `scripts/c08-baseline-tests.ts` |
-| C09 — výsledek změny, review, integrace a regrese, build/CI, čistý checkout, release | [docs/evidence/c09-integrace-a-release.md](docs/evidence/c09-integrace-a-release.md); `scripts/cr08-acceptance-tests.ts`, `scripts/verify.ts`, `.github/workflows/ci.yml`; tag `v0.3.0-rc.1` (`3c55a14`, doplněn 2026-12-04), CI run 43901368574 **success**. **Mezera:** peer review CR-08, nezávislý čistý checkout jiným členem a schválení Specification v0.3 nejsou zaznamenány (**PENDING**) |
+| C09 — výsledek změny, review, integrace a regrese, build/CI, čistý checkout, release | [docs/evidence/c09-integrace-a-release.md](docs/evidence/c09-integrace-a-release.md); `scripts/cr08-acceptance-tests.ts`, `scripts/verify.ts`, `.github/workflows/ci.yml`; tag `v0.3.0-rc.1` (`3c55a14`, doplněn 2026-12-04), CI run 43901368574 **success**. **Mezera:** peer review CR-08 a nezávislý čistý checkout jiným členem nejsou zaznamenány (**PENDING**); Specification v0.3 schválena dodatečně 2026-12-04 (KOL0603) |
 | C10 — čtyři provozní situace, pozorované výsledky a logy | [docs/evidence/c10-provoz-a-logy.md](docs/evidence/c10-provoz-a-logy.md); `scripts/c10-operational-trials.ts` (`npm run trial:c10`), `src/lib/ops-log.ts` |
 | C11 — všechny čtyři validační plány A–D | [docs/evidence/c11-validacni-plany.md](docs/evidence/c11-validacni-plany.md); fixture `scripts/validation-setup.ts`, oracle `scripts/validation-readback.ts`. Plány jsou připravené (2026-12-04), bez výsledků |
 | C12 — provedená validace, nálezy a závěr | [docs/evidence/c12-validace.md](docs/evidence/c12-validace.md). **Mezera:** sezení 2026-12-03 (proxy účastník P1) proběhlo, ale metoda, testovaná verze, výsledky a rozhodnutí nejsou zaznamenány. Záznam je **neúplný** |
@@ -115,8 +115,8 @@ tagy a commity uvedenými v jednotlivých záznamech.
 - **Co je neúplné, neověřené nebo blokované, a jaké riziko z toho plyne:**
   - **C12 validace není zaznamenána.** Není doloženo, že produkt naplňuje cíl
     skutečného uživatele, jen že splňuje specifikaci.
-  - **C09 podmínky READY** (peer review CR-08, nezávislý čistý checkout, schválení v0.3)
-    nejsou zaznamenány. Specifikace v0.4 také nemá schválení týmem.
+  - **C09 podmínky READY:** peer review CR-08 a nezávislý čistý checkout nejsou
+    zaznamenány. Specifikace v0.3 byla schválena až dodatečně (2026-12-04), po release candidate.
   - **Riziko R-02, výpadek Agenta:** řešení není navrženo. Ruční přesun pomocí Edit
     (v0.4) pomáhá jen částečně ([CP1 § 4](docs/evidence/c07-c08-cp1.md)).
   - **Riziko R-04:** při výpadku DB pro zápis selže i čtení přehledu, protože líná
@@ -131,4 +131,4 @@ tagy a commity uvedenými v jednotlivých záznamech.
   verifikace procházejí lokálně i v CI. Podmínky pro READY:
   1. dokončit a zapsat C12 validaci podle [C11](docs/evidence/c11-validacni-plany.md);
   2. zaznamenat peer review a nezávislý checkout;
-  3. tým schválí specifikaci v0.3 a v0.4 ([specifikace § Schválení baseline](docs/specifikace/specifikace.md)).
+

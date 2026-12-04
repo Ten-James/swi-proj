@@ -26,8 +26,8 @@ model je v [use-case-model.md](use-case-model.md), ověření v
 | v0.1 | doména s exkluzivním Agentem, `BR-01` až `BR-05`, OP-01 až OP-04, `REQ-01` až `REQ-08` | 2026-09-21 | `cf37879` | schváleno (IND0040) |
 | v0.2 | schvalovací proces: `Agent.requiresApproval`, stavy `PENDING_APPROVAL`, `REJECTED`, `EXPIRED`, OP-05, `REQ-09` až `REQ-12`, rozšíření `BR-04` a `REQ-08`; pravidlo `AR-01` | 2026-10-05 | `b107a9d` (tag `c02-baseline-v0.2`) | schváleno (IND0040, KOL0603) |
 | v0.2.1 | code review: `BR-06`, explicitní offset v `BR-01`, poznámka nejvýše 500 znaků, registrace nepřevezme existující účet | 2026-10-19 | `6fd380f` | schváleno (IND0040) |
-| v0.3 | CR-08: `BR-07` (15minutová mřížka, nejvýše 4 h), `REQ-13` | 2026-11-09 | `92685a6` | **PENDING** |
-| v0.4 | OP-06 Edit Reservation, OP-07 Agent administration, `BR-08`, `REQ-14` až `REQ-18`; doplnění existujícího chování (login throttle, `GET /api/auth/me`, `GET /api/reservations/mine`) | 2026-12-04 | větev `final-submission` | **PENDING** |
+| v0.3 | CR-08: `BR-07` (15minutová mřížka, nejvýše 4 h), `REQ-13` | 2026-11-09 | `92685a6` | schváleno (KOL0603, 2026-12-04) |
+| v0.4 | OP-06 Edit Reservation, OP-07 Agent administration, `BR-08`, `REQ-14` až `REQ-18`; doplnění existujícího chování (login throttle, `GET /api/auth/me`, `GET /api/reservations/mine`) | 2026-12-04 | větev `final-submission` | schváleno (KOL0603) |
 
 Podrobnosti ke změnám jsou v [kapitole 6](#6-historie-změn-baseline), schválení v
 [kapitole 9](#9-schválení-baseline).
@@ -1408,7 +1408,7 @@ Poznámka: datum baseline commitu `6fd380f`.
 
 ### Specification Baseline v0.3 (CR-08, C08/C09)
 
-Stav: [ ] Schváleno týmem
+Stav: [x] Schváleno týmem
 
 Přijatá klíčová rozhodnutí:
 
@@ -1419,18 +1419,17 @@ Přijatá klíčová rozhodnutí:
 
 Schválili:
 
--
--
--
+- KOL0603
 
-Datum:
+Datum: 2026-12-04
 
-Poznámka: peer review CR-08 vyžádáno od James Indrák. K 2026-12-04 je peer review CR-08
-stále **PENDING**.
+Poznámka: Schválení sdělil IND0040 dne 2026-12-04 (KOL0603 přečetl a souhlasí). Schválení proběhlo až po merge
+a release candidate (2026-11-16), tedy dodatečně. Peer review CR-08 (vyžádané od James
+Indrák) je k 2026-12-04 stále **PENDING**.
 
 ### Specification Baseline v0.4 (UC4, UC5)
 
-Stav: [ ] Schváleno týmem
+Stav: [x] Schváleno týmem
 
 Přijatá klíčová rozhodnutí:
 
@@ -1441,10 +1440,9 @@ Přijatá klíčová rozhodnutí:
 
 Schválili:
 
--
--
--
+- KOL0603
 
-Datum:
+Datum: 2026-12-04
 
-Poznámka: návrh připraven 2026-12-04 na větvi `final-submission`; schválení týmem **PENDING**.
+Poznámka: návrh připraven 2026-12-04 na větvi `final-submission`. Schválení sdělil IND0040 dne 2026-12-04 (KOL0603 přečetl a souhlasí). Schválení zahrnuje
+návrhové rozhodnutí `BR-08`.
